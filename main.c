@@ -649,7 +649,8 @@ int main() {
         uint8_t  status     = 0xFF;
         uint16_t fiber_value= 0;
         uint16_t preamp_type= 0;
-        uint8_t  chan_mask  = 16;
+//        uint8_t  chan_mask  = 16;
+        uint8_t  chby8_mask  = 16;
         uint16_t progr_action  = 0;
         uint32_t progr_param_1 = 0;
         uint32_t progr_param_2 = 0;
@@ -1838,11 +1839,13 @@ int main() {
                  // assume that CHAN_MASK and FIBER_VALUE parameters are derived from other Python command parameters as:
                  // 1) if (channel >=0) chan_mask |= (0x1 << channel); where "channel" is passed by -c option
                  // 2) if (fvalue >=0)  fiber_value = fvalue/3.3 * 1023; where "fvalue" is passed by  -v option
-                 chan_mask      = (uint8_t) dtcbuffer[0];   // -C
+                 //chan_mask      =  (uint8_t)dtcbuffer[0];   // -C
+                 chby8_mask     =  (uint8_t)dtcbuffer[0];   // -C
                  fiber_value    =           dtcbuffer[1];   // -d
 
                  for (uint8_t i = 0; i < 8; i++) {
-                     if (chan_mask & (0x1 << i)) {
+//                     if (chan_mask & (0x1 << i)) {
+                         if (chby8_mask & (0x1 << i)) {
                          if (i < 4)
                              LTC2634_write(&caldac0, i, fiber_value);
                          else
@@ -1854,7 +1857,8 @@ int main() {
                  *(registers_1_addr + CRDCS_WRITE_TX) = CMDHEADER;
                  *(registers_1_addr + CRDCS_WRITE_TX) = 2;
                  *(registers_1_addr + CRDCS_WRITE_TX) = 0xC000 + proc_commandID;
-                 *(registers_1_addr + CRDCS_WRITE_TX) = chan_mask;
+//                 *(registers_1_addr + CRDCS_WRITE_TX) = chan_mask;
+                 *(registers_1_addr + CRDCS_WRITE_TX) = chby8_mask;
                  *(registers_1_addr + CRDCS_WRITE_TX) = fiber_value;
                  *(registers_1_addr + CRDCS_WRITE_TX) = CMDTRAILER;
 
@@ -1940,7 +1944,33 @@ int main() {
                  break;
 
 
-                 // define global parameters for a remote programming function
+                 // write to DCS_TX Buffer data as in RS485_ID_CMD
+                 case GETPANELID:
+
+                     // update CMD_STATUS
+                     *(registers_1_addr + CRDCS_CMD_STATUS) = 0x4000 + cmd_fail;
+
+                      uint8_t nvmadmin[4] = {0x00};
+                      uint8_t text[280] = {0x0};
+                      SYS_secure_nvm_read(PANELNVMADDRESS, 0, &nvmadmin[0], text, 252u, 0);
+
+                      uint16_t reply = (text[1] << 8) | text[0];
+
+
+                      // fill DCS_RX_BUFFER
+                      *(registers_1_addr + CRDCS_WRITE_TX) = CMDHEADER;
+                      *(registers_1_addr + CRDCS_WRITE_TX) = 1;
+                      *(registers_1_addr + CRDCS_WRITE_TX) = 0xC000 + proc_commandID;
+                      *(registers_1_addr + CRDCS_WRITE_TX) = reply;
+                      *(registers_1_addr + CRDCS_WRITE_TX) = CMDTRAILER;
+
+                     // update CMD_STATUS
+                     *(registers_1_addr + CRDCS_CMD_STATUS) = 0x8000 + cmd_fail;
+
+                     break;
+
+
+                // define global parameters for a remote programming function
                 case REMOTEPROG:
 
                     // update CMD_STATUS
@@ -1962,13 +1992,14 @@ int main() {
                     uint32_t nBytes     = 0;
                     uint32_t nWords     = 0;
                     uint32_t fileSizeinbyte = 0;
-                    uint16_t failMask   = 0;
-                    uint16_t failCount  = 0;
                     uint32_t spiaddr_or_idx = 0;
                     uint16_t nImages    = 0;
-                    uint8_t cmd         = 0;
+                    uint16_t failMask   = 0;
+                    uint16_t failCount  = 0;
+                    uint8_t  cmd        = 0;
                     uint8_t  manufacturer_id;
                     uint8_t  device_id;
+                    uint8_t  iap_status = 0xFF;
 
                     uint32_t erase_address = 0;
                     uint32_t erase_count=0;
@@ -2021,29 +2052,29 @@ int main() {
                             cmd             = IAP_PROGRAM_BY_SPIIDX_CMD;
                             spiaddr_or_idx  = progr_param_1;
 
-                            status = SYS_iap_service(cmd, spiaddr_or_idx);
+                            iap_status = SYS_iap_service(cmd, spiaddr_or_idx);
 
                             // see CoreSysServices_PF/core_sysservices_pf.h  for meaning of STATUS word
-                            *(registers_1_addr + CRCDS_PROG_RETURN) = status;
+                            *(registers_1_addr + CRCDS_PROG_RETURN) = iap_status;
                             break;
 
                         case 5:
                             cmd             = IAP_PROGRAM_BY_SPIADDR_CMD;
                             spiaddr_or_idx  = progr_param_1;
 
-                            status = SYS_iap_service(cmd, spiaddr_or_idx);
+                            iap_status = SYS_iap_service(cmd, spiaddr_or_idx);
 
                             // see CoreSysServices_PF/core_sysservices_pf.h  for meaning of STATUS word
-                            *(registers_1_addr + CRCDS_PROG_RETURN) = status;
+                            *(registers_1_addr + CRCDS_PROG_RETURN) = iap_status;
                             break;
 
                         case 6:
                             cmd = IAP_AUTOUPDATE_CMD;
 
-                            status = SYS_iap_service(cmd, spiaddr_or_idx);
+                            iap_status = SYS_iap_service(cmd, spiaddr_or_idx);
 
                             // see CoreSysServices_PF/core_sysservices_pf.h  for meaning of STATUS word
-                            *(registers_1_addr + CRCDS_PROG_RETURN) = status;
+                            *(registers_1_addr + CRCDS_PROG_RETURN) = iap_status;
                             break;
 
                         case 7:
@@ -2072,9 +2103,9 @@ int main() {
                                 flash_write_buf[i*2+1]  = (uint8_t) (dtcbuffer[i+5] >>8);
                             }
 
-                            *(registers_1_addr + CRCDS_PROG_RETURN) = 0;
+                            *(registers_1_addr + CRCDS_PROG_RETURN) = 0xFFFF;  // this is set to all 1's and overwritten later
 
-                            load_spi_flash_at_address_fiber(startAddr, flash_write_buf, failMask); //this loads a single image at address index
+                            load_spi_flash_at_address_fiber(startAddr, flash_write_buf, &failMask); //this loads a single image at address index
 
                             // "failMask" is an 8-bit mask returning 1 if the Nth subblock written to FLASH fails verification
                             // A sub-block is a write of 128B to FLASH
@@ -2088,14 +2119,15 @@ int main() {
                                 dir_buffer[i] = (dtcbuffer[2*i+6]<<16) + dtcbuffer[2*i+5];
                             }
 
-                            write_flash_directory_fiber(nImages, dir_buffer, failCount);
+                            write_flash_directory_fiber(nImages, dir_buffer, &failCount);
 
                             // failCount increases by 1 for every DIR_BUFFER word that is not validated
                             *(registers_1_addr + CRCDS_PROG_RETURN) = failCount;
                             break;
 
                         default:
-                            break;
+
+                        break;
                     }
 
                     // update CMD_STATUS

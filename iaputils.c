@@ -405,10 +405,10 @@ void write_flash_directory(uint16_t nImages,uint32_t* addresses)
 
 
 // same as serial version above but skip call to PROGRAMMING_DONE
-void write_flash_directory_fiber(uint16_t nImages, uint32_t* addresses, uint16_t g16_fail)
+void write_flash_directory_fiber(uint16_t nImages, uint32_t* addresses, uint16_t* g16_fail)
 {
 
-    g16_fail = 0;
+    *g16_fail = 0;
 
     FLASH_init();
 
@@ -437,8 +437,8 @@ void write_flash_directory_fiber(uint16_t nImages, uint32_t* addresses, uint16_t
         if (memcmp(buf,g_read_buf,4)) {
             FLASH_erase_64k_block(address1);
             delay1(100000);
-            g16_fail++;
-            if (g16_fail < MAXFAIL)
+            *g16_fail++;
+            if (*g16_fail < MAXFAIL)
                 continue; //this will get stuck here until MAXFAIL reached
            }
 
@@ -784,7 +784,7 @@ void load_spi_flash_at_address(uint32_t index_address)
     programming_done();
 }
 
-void load_spi_flash_at_address_fiber(uint32_t index_address, uint8_t* fiber_to_flash, uint16_t fail_mask)
+void load_spi_flash_at_address_fiber(uint32_t index_address, uint8_t* fiber_to_flash, uint16_t* fail_mask)
 {
     volatile uint32_t erase_address = 0;
     volatile uint32_t erase_count=0;
@@ -792,6 +792,7 @@ void load_spi_flash_at_address_fiber(uint32_t index_address, uint8_t* fiber_to_f
     uint8_t  device_id;
     uint32_t readback_address = index_address;
     uint16_t BLOCK = 128;
+    *fail_mask = 0;
 
     // mimic COPY_TO_FLASH for a 1kB block of data, in miniblocks of 128 words
     for (int  i=0; i<1024/BLOCK; i++) {
@@ -801,8 +802,9 @@ void load_spi_flash_at_address_fiber(uint32_t index_address, uint8_t* fiber_to_f
         delay1(5000); //increase the delay
         FLASH_read(readback_address+i*BLOCK,&g_read_buf[i*BLOCK],BLOCK);
 
-        if (memcmp(&fiber_to_flash[i*BLOCK],&g_read_buf[i*BLOCK],BLOCK)) {  //this will get stuck here until MAXFAIL reached
-            fail_mask += (i<<1);
+        // MEMCMP returns 1 if it fails
+        if (memcmp(&fiber_to_flash[i*BLOCK],&g_read_buf[i*BLOCK],BLOCK)) {
+            *fail_mask += (i<<1);
         }
     }
 
