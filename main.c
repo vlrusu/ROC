@@ -6,6 +6,7 @@
 #include "drivers/CoreSysServices_PF/core_sysservices_pf.h"
 
 #include "riscv_hal.h"
+#include "riscv_plic.h"
 
 // ALWAYS COMMENT this define in SoftConsole_variablesize
 //#define DTCDDRTEST  // if uncommented, skips all code inside    #ifndef	DTCDDRTEST ... #endif
@@ -49,6 +50,10 @@
 #include "iaputils.h"
 #include "ilps22qs.h"
 
+/* Adjust to your project */
+#define HART_ID        0u
+#define EXT_IRQn  External_1_IRQn   // EXT_SYS_IRQ[0] → source 1
+
 //#define BAUD_VALUE                  115200
 #define BAUD_VALUE                  57600
 //#define BAUD_VALUE 38400
@@ -61,7 +66,48 @@ const uint8_t default_delay = 200;
 
 const uint8_t MCPCALIBCHAN[8] = { 1, 2, 3, 4, 9, 10, 11, 12 };
 
+extern void _start(void);           // CRT entry symbol (SoftConsole/newlib)
+
+static inline void soft_restart(void) {
+    // mask interrupts before jumping to start
+    asm volatile("csrc mstatus, %0" :: "r"(1u<<3));  // MSTATUS.MIE = 0
+    asm volatile("csrw mie, zero");
+    asm volatile("fence.i");
+    ((void (*)(void))(&_start))();  // re-enter program like a warm boot
+}
+
+static inline void plic_init_ext0(void) {
+    PLIC_init();                         // clears enables, sets threshold=0, sets mie.MEIE
+    PLIC_SetPriority(EXT_IRQn, 1);       // must be >0 or it never fires
+    PLIC_EnableIRQ(EXT_IRQn);
+
+    // Enable global machine interrupts (PLIC_init doesn't set MSTATUS.MIE)
+    asm volatile("csrs mstatus, %0" :: "r"(1u<<3));
+}
+
+void __attribute__((interrupt)) external_irq_handler(void)
+{
+    uint32_t src = PLIC_ClaimIRQ();   // no arguments in this BSP
+
+    if (src == EXT_IRQn) {
+        // IMPORTANT: complete/ack before jumping, so nothing is left pending
+        PLIC_CompleteIRQ(src);
+
+        // If your line is level and will still be asserted after restart,
+        // either clear it in fabric here (preferred), or temporarily mask it.
+        // NOTE: riscv_plic.h warns PLIC_DisableIRQ() should NOT be called
+        // from inside an IRQ handler. Prefer clearing the fabric latch.
+
+        soft_restart();
+    } else {
+        PLIC_CompleteIRQ(src);        // not our source
+    }
+}
+
 int main() {
+
+
+    plic_init_ext0();
 
     UART_init(&g_uart, UART_BASE_ADDRESS,
             (SYS_CLK_FREQ / (16 * BAUD_VALUE)) - 1, (DATA_8_BITS | NO_PARITY));
