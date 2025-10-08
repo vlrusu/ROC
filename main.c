@@ -6,7 +6,6 @@
 #include "drivers/CoreSysServices_PF/core_sysservices_pf.h"
 
 #include "riscv_hal.h"
-#include "riscv_plic.h"
 
 // ALWAYS COMMENT this define in SoftConsole_variablesize
 //#define DTCDDRTEST  // if uncommented, skips all code inside    #ifndef	DTCDDRTEST ... #endif
@@ -66,48 +65,59 @@ const uint8_t default_delay = 200;
 
 const uint8_t MCPCALIBCHAN[8] = { 1, 2, 3, 4, 9, 10, 11, 12 };
 
-extern void _start(void);           // CRT entry symbol (SoftConsole/newlib)
 
-static inline void soft_restart(void) {
-    // mask interrupts before jumping to start
-    asm volatile("csrc mstatus, %0" :: "r"(1u<<3));  // MSTATUS.MIE = 0
+
+static inline void set_mtvec(void *addr) {
+    asm volatile("csrw mtvec, %0" :: "r"(addr));
+}
+
+void external_irq_handler_no_plic(void)
+{
+    // Acknowledge at the SOURCE (your latch), since there is no PLIC
+    *(registers_0_addr + REG_IRQCLEAR) = 1;
+
+    // now do your “restart”
+    extern void _start(void);
+    asm volatile("csrc mstatus, %0" :: "r"(1u<<3));
     asm volatile("csrw mie, zero");
     asm volatile("fence.i");
-    ((void (*)(void))(&_start))();  // re-enter program like a warm boot
+    ((void (*)(void))&_start)();
 }
 
-static inline void plic_init_ext0(void) {
-    PLIC_init();                         // clears enables, sets threshold=0, sets mie.MEIE
-    PLIC_SetPriority(EXT_IRQn, 1);       // must be >0 or it never fires
-    PLIC_EnableIRQ(EXT_IRQn);
-
-    // Enable global machine interrupts (PLIC_init doesn't set MSTATUS.MIE)
-    asm volatile("csrs mstatus, %0" :: "r"(1u<<3));
-}
-
-void __attribute__((interrupt)) external_irq_handler(void)
+void trap_entry(void) __attribute__((interrupt));
+void trap_entry(void)
 {
-    uint32_t src = PLIC_ClaimIRQ();   // no arguments in this BSP
+    uintptr_t mcause;
+    asm volatile("csrr %0, mcause" : "=r"(mcause));
+    const int is_irq = (mcause >> (sizeof(uintptr_t)*8 - 1)) & 1;
+    const int code   = mcause & 0xFF;
 
-    if (src == EXT_IRQn) {
-        // IMPORTANT: complete/ack before jumping, so nothing is left pending
-        PLIC_CompleteIRQ(src);
-
-        // If your line is level and will still be asserted after restart,
-        // either clear it in fabric here (preferred), or temporarily mask it.
-        // NOTE: riscv_plic.h warns PLIC_DisableIRQ() should NOT be called
-        // from inside an IRQ handler. Prefer clearing the fabric latch.
-
-        soft_restart();
-    } else {
-        PLIC_CompleteIRQ(src);        // not our source
+    if (is_irq && code == 11) {         // Machine External Interrupt
+        external_irq_handler_no_plic();
+        return;
     }
+
+    // handle other traps/irqs if needed
 }
+
+void init_irqs_no_plic(void)
+{
+    set_mtvec(trap_entry);
+    // Enable machine external interrupts
+    asm volatile("csrs mie, %0" :: "r"(1u<<11));  // MIE.MEIE
+    asm volatile("csrs mstatus, %0" :: "r"(1u<<3)); // MSTATUS.MIE
+}
+
+
+
+
 
 int main() {
 
 
-    plic_init_ext0();
+
+
+
 
     UART_init(&g_uart, UART_BASE_ADDRESS,
             (SYS_CLK_FREQ / (16 * BAUD_VALUE)) - 1, (DATA_8_BITS | NO_PARITY));
@@ -130,6 +140,7 @@ int main() {
 
     //register address for bit banging
     registers_0_addr = (volatile uint32_t*) REGISTERBASEADDR;
+    init_irqs_no_plic();
 
 #ifdef DTCPROGRAM
     // MT added  register address for DTC commands
@@ -379,9 +390,10 @@ int main() {
 
     writePtr = 0;
 
-
     readout_totalTriggers = 0;
     while (1) {
+
+
         //if (readout_enabled) {
         if (readout_totalTriggers < readout_requestedTriggers) {
             uint16_t remaining = readout_requestedTriggers
@@ -437,6 +449,7 @@ int main() {
         if (loopCount == 20000) {
             ledPattern ^= 0x1;
             GPIO_set_output(&g_gpio, GPIO_0, (uint32_t) ledPattern);
+
 
             loopCount = 0;
         }

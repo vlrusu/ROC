@@ -288,6 +288,7 @@
 #define REG_TIMERENABLE 0x12
 #define REG_TIMERRESET 0x13
 #define REG_TIMERCOUNTER 0x14
+#define REG_IRQCLEAR    0x19
 
 #define REG_ROC_DDR_PATTERN_EN 	0x20  // W enable pattern to DDR
 #define REG_ROC_DDR_ERROR_READ	0x21  // R error seen:[0] event_error, [1] header1_error, [2] header2_error, [3] data_error
@@ -427,7 +428,7 @@
 
 //LEAK SENSOR REGS
 #define REG_ROC_LEAK_MUX    0xF3
-#define REG_ROC_LEAK_SDIR    0xF4
+#define REG_ROC_LEAK_SDIR   0xF4
 #define REG_ROC_LEAK_SCL    0xF5
 #define REG_ROC_LEAK_SDA    0xF6
 
