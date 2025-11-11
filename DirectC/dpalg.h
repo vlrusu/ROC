@@ -5,13 +5,13 @@ MICROSEMI SOC CORP LICENSE AGREEMENT REGARDING THE USE OF THIS SOFTWARE.
 INSTALLING THIS SOFTWARE INDICATES THAT YOU ACCEPT AND UNDERSTAND THIS AGREEMENT 
 AND WILL ABIDE BY IT. 
 
-Note: This license agreement (“License”) only includes the following software: 
+Note: This license agreement (ï¿½Licenseï¿½) only includes the following software: 
 DirectC. DirectC is licensed under the following terms and conditions.
 
-Hereinafter, Microsemi SoC Corp. shall be referred to as “Licensor” or “Author,” 
-whereas the other party to this License shall be referred to as “Licensee.” Each 
-party to this License shall be referred to, singularly, as a “Party,” or, 
-collectively, as the “Parties.”
+Hereinafter, Microsemi SoC Corp. shall be referred to as ï¿½Licensorï¿½ or ï¿½Author,ï¿½ 
+whereas the other party to this License shall be referred to as ï¿½Licensee.ï¿½ Each 
+party to this License shall be referred to, singularly, as a ï¿½Party,ï¿½ or, 
+collectively, as the ï¿½Parties.ï¿½
 
 Permission to use, copy, modify, and/or distribute DirectC for any purpose, with
 or without fee, is hereby granted by Licensor to Licensee, provided that the 
@@ -36,7 +36,7 @@ Assets Control including any other U.S. Government regulation applicable to the
 export, re-export, or disclosure of such controlled technical data (or the 
 products thereof) to Foreign Nationals, whether within or without the U.S., 
 including those employed by, or otherwise associated with, Licensee. Licensee 
-shall obtain Licensor’s written consent prior to submitting any request for 
+shall obtain Licensorï¿½s written consent prior to submitting any request for 
 authority to export any such technical data.
 
 ADR: Any dispute between the Parties arising from or related to this License or 
@@ -80,6 +80,7 @@ communications whether written or oral.                                     */
 /* ************************************************************************ */
 
 #include "dpuser.h"
+#include "dpDUTspi.h"
 
 #ifndef INC_DPALG_H
 #define INC_DPALG_H
@@ -152,6 +153,15 @@ extern DPUCHAR pgmmode_flag;	/* Used to identify if the ISC_ENABLE was executed 
 extern DPULONG old_progress;
 extern DPULONG new_progress;
 #endif
+
+/*
+* MT added 10/2025 for DIGI programming via fiber
+*/
+extern DPUINT  UseUART;       /* used to differentiate DIGI programming via UART vs fiber */
+extern DPUINT  spi_buf_incr;
+extern DPUINT  shared_buf_incr;
+extern DPUCHAR spi_output_fiber_buffer[SPI_BUFFER_BYTE_SIZE]; /* used in dpG5alg.c/dp_G5M_device_info_action() */
+extern DPUCHAR G5M_shared_fiber_buf[256]; /* used in dpG5alg.c/dp_G5M_device_info_action() */
 
 
 DPUCHAR dp_top (void);

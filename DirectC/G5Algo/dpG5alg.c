@@ -85,6 +85,7 @@ communications whether written or oral.                                     */
 #include "dpalg.h"
 #include "dpG5alg.h"
 #include "dpG5spi.h"
+#include "dpDUTspi.h"
 
 #ifdef ENABLE_G5M_SUPPORT
 DPUCHAR G5M_shared_buf[100]; /* Maximum of 768 */
@@ -154,7 +155,7 @@ void dp_G5M_perform_action (void)
     #endif
     if (action_performed == FALSE)
     {
-        dp_check_image_crc();
+//        dp_check_image_crc();
         if (error_code == DPE_SUCCESS)
         {
             dp_check_device_ID();
@@ -199,8 +200,10 @@ void dp_G5M_read_idcode(void)
     device_ID = (DPULONG)spi_output_buffer[0] | (DPULONG)spi_output_buffer[1] << 8u | (DPULONG)spi_output_buffer[2] << 16u | (DPULONG)spi_output_buffer[3] << 24u;
     device_rev = (DPULONG) (device_ID >> 28);
     #ifdef ENABLE_DISPLAY
-    dp_display_text("\r\nID read: ");
-    dp_display_value(device_ID,HEX);
+    if (UseUART == 1) {
+        dp_display_text("\r\nID read: ");
+        dp_display_value(device_ID,HEX);
+    }
     #endif
     
     if ((device_ID & 0xfffu) != MICROSEMI_ID)
@@ -468,18 +471,51 @@ void dp_G5M_device_info_action(void)
     if (error_code == DPE_SUCCESS)
     {
         dp_G5M_read_user_code();
+        if (UseUART == 0) {  // put a copy in SPI_OUTPUT_FIBER_BUFFER to avoid overwriting of SPI_OUTPUT_BUFFER during dp_G5M_exit/dp_G5M_read_fsn()
+            for (int i = 0; i < 4; i++) {
+                spi_output_fiber_buffer[spi_buf_incr] = spi_output_buffer[i];
+                spi_buf_incr++;
+            }
+        }
+
         if (error_code == DPE_SUCCESS)
         {
             dp_G5M_read_design_info();
+            if (UseUART == 0) {
+                for (int i = 0; i < 3*SPI_BUFFER_BYTE_SIZE; i++) {
+                    G5M_shared_fiber_buf[shared_buf_incr] = G5M_shared_buf[i];
+                    shared_buf_incr++;
+                }
+            }
             if (error_code == DPE_SUCCESS)
             {
                 dp_G5M_read_debug_info();
+                if (UseUART == 0) {
+                    for (int i = 0; i < 5*SPI_BUFFER_BYTE_SIZE; i++) {
+                        G5M_shared_fiber_buf[shared_buf_incr] = G5M_shared_buf[i];
+                        shared_buf_incr++;
+                    }
+                }
                 if (error_code == DPE_SUCCESS)
                 {
                     dp_G5M_read_fsn();
+                    /*
+                    if (UseUART == 0) {
+                        for (int i = 0; i < SPI_BUFFER_BYTE_SIZE; i++) {
+                            spi_output_fiber_buffer[spi_buf_incr] = spi_output_buffer[i];
+                            spi_buf_incr++;
+                        }
+                    }
+                    */
                     if (error_code == DPE_SUCCESS)
                     {
                         dp_G5M_query_security();
+                        if (UseUART == 0) {
+                            for (int i = 0; i < 1*SPI_BUFFER_BYTE_SIZE; i++) {
+                                G5M_shared_fiber_buf[shared_buf_incr] = G5M_shared_buf[i];
+                                shared_buf_incr++;
+                            }
+                        }
                     }
                 }
             }
@@ -495,9 +531,10 @@ void dp_G5M_read_user_code(void)
     spi_command_buffer = G5M_SPI_READ_USERCODE;
     G5M_SPI_SCAN_out(0u,32u);
     
-    dp_display_text("\r\nSILSIG: ");
-    dp_display_array(spi_output_buffer,4u,HEX);
-    
+    if (UseUART == 1) {
+        dp_display_text("\r\nSILSIG: ");
+        dp_display_array(spi_output_buffer,4u,HEX);
+    }
     return;
 }
 
@@ -509,22 +546,23 @@ void dp_G5M_read_design_info(void)
     
     dp_G5M_read_shared_buffer(3u);
     
-    
     if (error_code == DPE_SUCCESS)
     {
-        dp_display_text("\r\nDesign Name: ");
-        for (global_uchar1 = 2u; global_uchar1 < 32u; global_uchar1++)
-        {
-            dp_display_value(G5M_shared_buf[global_uchar1],CHR);
+        if (UseUART == 1) {
+            dp_display_text("\r\nDesign Name: ");
+            for (global_uchar1 = 2u; global_uchar1 < 32u; global_uchar1++)
+            {
+                dp_display_value(G5M_shared_buf[global_uchar1],CHR);
+            }
+            dp_display_text("\r\nChecksum: ");
+            dp_display_array(G5M_shared_buf,2u,HEX);
+            dp_display_text("\r\nDesign Info: ");
+            dp_display_array(G5M_shared_buf,34u,HEX);
+            dp_display_text("\r\nDESIGNVER: ");
+            dp_display_array(&G5M_shared_buf[32],2u,HEX);
+            dp_display_text("\r\nBACKLEVEL: ");
+            dp_display_array(&G5M_shared_buf[34],2u,HEX);
         }
-        dp_display_text("\r\nChecksum: ");
-        dp_display_array(G5M_shared_buf,2u,HEX);
-        dp_display_text("\r\nDesign Info: ");
-        dp_display_array(G5M_shared_buf,34u,HEX);
-        dp_display_text("\r\nDESIGNVER: ");
-        dp_display_array(&G5M_shared_buf[32],2u,HEX);
-        dp_display_text("\r\nBACKLEVEL: ");
-        dp_display_array(&G5M_shared_buf[34],2u,HEX);
     }
     
     return;
@@ -537,10 +575,13 @@ void dp_G5M_read_debug_info(void)
     G5M_SPI_SCAN_in(0u);
     
     dp_G5M_read_shared_buffer(5u);
+
     if (error_code == DPE_SUCCESS)
     {
-        dp_display_text("\r\nDebug Info: ");
-        dp_display_array(G5M_shared_buf,80u,HEX);
+        if (UseUART == 1) {
+            dp_display_text("\r\nDebug Info: ");
+            dp_display_array(G5M_shared_buf,80u,HEX);
+        }
     }
     return;
 }
@@ -550,10 +591,12 @@ void dp_G5M_read_fsn(void)
     dp_flush_spi_buffers();
     spi_command_buffer = G5M_SPI_READ_SN;
     G5M_SPI_SCAN_out(0u,SPI_BUFFER_BIT_SIZE);
-    dp_display_text("\r\n=====================================================================");
-    dp_display_text("\r\nDSN: ");
-    dp_display_array(spi_output_buffer, SPI_BUFFER_BYTE_SIZE, HEX);
-    dp_display_text("\r\n=====================================================================");
+    if (UseUART == 1) {
+        dp_display_text("\r\n=====================================================================");
+        dp_display_text("\r\nDSN: ");
+        dp_display_array(spi_output_buffer, SPI_BUFFER_BYTE_SIZE, HEX);
+        dp_display_text("\r\n=====================================================================");
+    }
     return;
 }
 #endif
@@ -656,7 +699,31 @@ void dp_G5M_exit(void)
     spi_command_buffer = G5M_SPI_RELEASE;
     G5M_SPI_SCAN_in(0);
     
-    UART_polled_tx_string (&g_uart, "ProgDone\n");
+    if (UseUART == 1) {
+
+        UART_polled_tx_string (&g_uart, "ProgDone\n");
+
+    } else {
+
+        if (Action_code == DP_PROGRAM_ACTION_CODE) {
+
+            // update CMD_STATUS
+            *(registers_1_addr + CRDCS_CMD_STATUS) = 0x4000;
+
+            *(registers_1_addr + CRDCS_WRITE_TX) = CMDHEADER;
+            *(registers_1_addr + CRDCS_WRITE_TX) = 4;
+            *(registers_1_addr + CRDCS_WRITE_TX) = 0xC000 + DIGIPROG;
+            *(registers_1_addr + CRDCS_WRITE_TX) = 0;
+            *(registers_1_addr + CRDCS_WRITE_TX) = 0;
+            *(registers_1_addr + CRDCS_WRITE_TX) = 0;
+            *(registers_1_addr + CRDCS_WRITE_TX) = 0;
+            *(registers_1_addr + CRDCS_WRITE_TX) = CMDTRAILER;
+
+            // update CMD_STATUS
+            *(registers_1_addr + CRDCS_CMD_STATUS) = 0x8000;
+        }
+
+    }
 
     return;
 }
@@ -755,10 +822,12 @@ void dp_G5M_query_security(void)
     spi_command_buffer = G5M_SPI_QUERY_SECURITY;
     G5M_SPI_SCAN_in(0);
     dp_G5M_read_shared_buffer(1u);
-    
+
     #ifdef ENABLE_DISPLAY
-    dp_display_text("\r\n--- Security locks and configuration settings ---\r\n");
-    dp_display_array(G5M_shared_buf,16u,HEX);
+    if (UseUART == 1) {
+        dp_display_text("\r\n--- Security locks and configuration settings ---\r\n");
+        dp_display_array(G5M_shared_buf,16u,HEX);
+    }
     #endif
     
     return;

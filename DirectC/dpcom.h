@@ -89,7 +89,10 @@ extern DPULONG requested_bytes;
 extern DPUCHAR *page_buffer_ptr;
 
 /* user attention is required.  PAGE_BUFFER_SIZE needs to be specified in bytes */
+/* MT changes on 10/08/25 to prepare for fiber DIGI programming
 #define PAGE_BUFFER_SIZE 16384u
+*/
+#define PAGE_BUFFER_SIZE 1024u
 #define MIN_VALID_BYTES_IN_PAGE 16u
 
 #ifdef USE_PAGING

@@ -97,12 +97,12 @@ DPUINT global_uint2;
 
 /* User defined */
 #ifdef ENABLE_UART_HOSTLOADER
-DPUCHAR numBytes[4]={0x0, 0x0, 0x0, 0x0};
-    #endif
-    /* End of User defined */
+    DPUCHAR numBytes[4]={0x0, 0x0, 0x0, 0x0};
+#endif
+/* End of User defined */
     
-    /* User defined */
-    #ifdef ENABLE_UART_HOSTLOADER
+/* User defined */
+#ifdef ENABLE_UART_HOSTLOADER
     void dp_report_elapsed_time(void)
     {
         /* Send I opcode to report progress */
@@ -111,16 +111,16 @@ DPUCHAR numBytes[4]={0x0, 0x0, 0x0, 0x0};
         
         return;    
     }
-    #endif
-    /* End of User defined */
+#endif
+/* End of User defined */
     
-    #ifdef ENABLE_DISPLAY
+#ifdef ENABLE_DISPLAY
     void dp_report_progress(DPUCHAR value)
     {
         /* User defined */
         #ifdef ENABLE_UART_HOSTLOADER
         /* Send R opcode to report progress */
-        UART_polled_tx_string (&g_uart, "ProgMonitoring\n");
+        if (UseUART == 1) UART_polled_tx_string (&g_uart, "ProgMonitoring\n");
 //        while(MSS_UART_tx_complete(gp_my_uart) == 0);
         UART_send (&g_uart, 1, 1);
         UART_send (&g_uart, 0, 1);
@@ -152,7 +152,7 @@ DPUCHAR numBytes[4]={0x0, 0x0, 0x0, 0x0};
         numBytes[3] = (length >> 24) & 0xff;
         
         /* Send the command p to display content */
-        UART_polled_tx_string (&g_uart, "ProgMonitoring\n");
+        if (UseUART == 1) UART_polled_tx_string (&g_uart, "ProgMonitoring\n");
 //        while(MSS_UART_tx_complete(gp_my_uart) == 0);
         /* Send the number of bytes to print */
         UART_send (&g_uart, numBytes, 4);
@@ -190,7 +190,7 @@ DPUCHAR numBytes[4]={0x0, 0x0, 0x0, 0x0};
         numBytes[3] = (length >> 24) & 0xff;
         
         /* Send the command to display content */
-        UART_polled_tx_string (&g_uart, "ProgMonitoring\n");
+        if (UseUART == 1) UART_polled_tx_string (&g_uart, "ProgMonitoring\n");
 //        while(MSS_UART_tx_complete(gp_my_uart) == 0);
         
         /* Send the number of bytes */
@@ -217,7 +217,7 @@ DPUCHAR numBytes[4]={0x0, 0x0, 0x0, 0x0};
         /* End of User defined */
         return;    
     }
-    #endif
+#endif
     
     void dp_delay(DPULONG microseconds)
     {
@@ -422,25 +422,25 @@ DPUCHAR numBytes[4]={0x0, 0x0, 0x0, 0x0};
         while(UART_get_rx(&g_uart, &rx_data,1) == 0);
         if (rx_data == 'n')
         {
-          UART_polled_tx_string (&g_uart, "d");
+            UART_polled_tx_string (&g_uart, "d");
 
         }
         while(UART_get_rx(&g_uart, &rx_data,1) == 0);
         if (rx_data == 's')
         {
-          UART_polled_tx_string (&g_uart, "h");
+            UART_polled_tx_string (&g_uart, "h");
 
         }
         while(UART_get_rx(&g_uart, &rx_data,1) == 0);
         if (rx_data == 'a')
         {
-          UART_polled_tx_string (&g_uart, "k");
+            UART_polled_tx_string (&g_uart, "k");
 
         }
         while(UART_get_rx(&g_uart, &rx_data,1) == 0);
         if (rx_data == 'e')
         {
-          UART_polled_tx_string (&g_uart, "r");
+            UART_polled_tx_string (&g_uart, "r");
         }
     }
 

@@ -82,6 +82,8 @@ communications whether written or oral.                                     */
 #include "dpuser.h"
 #include "dpcom.h"
 #include "dputil.h"
+/* MT adds 10/2025 */
+#include "dpalg.h"
 
 
 /*
@@ -197,65 +199,189 @@ void dp_get_page_data(DPULONG image_requested_address)
         return_bytes = image_size - image_requested_address;
     }
     
+
+    // MT 10/2025: add if/else condition
+    if (UseUART == 1) {  // fill  page_global_buffer  with UART
+
     /* 
     *  Add a funciton call here to get the page data from the external storage device.
     */
     
     /* User defined */
-    #ifdef ENABLE_UART_HOSTLOADER
-    {
+    //#ifdef ENABLE_UART_HOSTLOADER
+    //{
         DPUCHAR addressOffset[4]={0x0, 0x0, 0x0, 0x0};
         DPUCHAR numBytes[4];
-            DPULONG rx_size = 0;
-            
-            // Send the command to request data 
-            UART_polled_tx_string (&g_uart, "ProgRequest\n");
- //           while(MSS_UART_tx_complete(gp_my_uart) == 0);
-            
-            addressOffset[0] = image_requested_address & 0xff;
-            addressOffset[1] = (image_requested_address >> 8) & 0xff;
-            addressOffset[2] = (image_requested_address >> 16) & 0xff;
-            addressOffset[3] = (image_requested_address >> 24) & 0xff;
-            
-            UART_send (&g_uart, addressOffset, 4);
+        DPULONG rx_size = 0;
 
- //           while(MSS_UART_tx_complete(gp_my_uart) == 0);
-            
-            numBytes[0] = return_bytes & 0xff;
-            numBytes[1] = (return_bytes >> 8) & 0xff;
-            numBytes[2] = (return_bytes >> 16) & 0xff;
-            numBytes[3] = (return_bytes >> 24) & 0xff;
-            
-            UART_send (&g_uart, numBytes, 4);
+        // Send the command to request data
+        UART_polled_tx_string (&g_uart, "ProgRequest\n");
+        //           while(MSS_UART_tx_complete(gp_my_uart) == 0);
 
-//            while(MSS_UART_tx_complete(gp_my_uart) == 0);
-            
-            // Get the number of valid bytes sent
-            rx_size = 0;
-            while (rx_size < 4)
-            {
-                rx_size += UART_get_rx(&g_uart, &numBytes[rx_size],4);
-            }
-            return_bytes = numBytes[0];
-            return_bytes |= (numBytes[1] << 8);
-            return_bytes |= (numBytes[2] << 16);
-            return_bytes |= (numBytes[3] << 24);
-            
-            rx_size = 0;   
-            while (rx_size < return_bytes)
-            {
-                rx_size += UART_get_rx(&g_uart, &page_global_buffer[rx_size],return_bytes);
-            }
-            
-            start_page_address = image_requested_address;
-            end_page_address = image_requested_address + return_bytes - 1u;
+        addressOffset[0] = image_requested_address & 0xff;
+        addressOffset[1] = (image_requested_address >> 8) & 0xff;
+        addressOffset[2] = (image_requested_address >> 16) & 0xff;
+        addressOffset[3] = (image_requested_address >> 24) & 0xff;
+
+        UART_send (&g_uart, addressOffset, 4);
+        //           while(MSS_UART_tx_complete(gp_my_uart) == 0);
+
+        numBytes[0] = return_bytes & 0xff;
+        numBytes[1] = (return_bytes >> 8) & 0xff;
+        numBytes[2] = (return_bytes >> 16) & 0xff;
+        numBytes[3] = (return_bytes >> 24) & 0xff;
+
+
+        UART_send (&g_uart, numBytes, 4);
+        //            while(MSS_UART_tx_complete(gp_my_uart) == 0);
+
+
+
+        // Get the number of valid bytes sent
+        rx_size = 0;
+        while (rx_size < 4)
+        {
+            rx_size += UART_get_rx(&g_uart, &numBytes[rx_size],4);
         }
-        #endif
-        /* End of User defined */
-        return;
-    }
-    #endif
+        return_bytes = numBytes[0];
+        return_bytes |= (numBytes[1] << 8);
+        return_bytes |= (numBytes[2] << 16);
+        return_bytes |= (numBytes[3] << 24);
+
+        rx_size = 0;
+        while (rx_size < return_bytes)
+        {
+            rx_size += UART_get_rx(&g_uart, &page_global_buffer[rx_size],return_bytes);
+        }
+
+        // MT moves outside of if/else condition
+        //start_page_address = image_requested_address;
+        //end_page_address = image_requested_address + return_bytes - 1u;
+    //}
+    //#endif
+    /* End of User defined */
+
+
+    } else  {
+
+        // start passing "image_requested_address" and "return_bytes" to DTC.
+        // DTC will respond with requested number of bytes at requested address
+        // THIS IS DONE ALWAYS FOR REGISTER 0x182 except for the first time
+        uint16_t get_cmd_rx = 0;
+        uint16_t cmd_fail = 0;
+        uint16_t cmd_rx_cnt = 0;
+        uint16_t cmd_rx_size = 0;
+        uint16_t proc_commandID = 0;
+        uint16_t dtcPtr = 0;
+        uint16_t dtcbuffer[1024]; // size of DCS_RX(TX)_FIFO in firmware
+        uint16_t buffer_read = 0;
+
+        // update CMD_STATUS
+        *(registers_1_addr + CRDCS_CMD_STATUS) = 0x4000 + cmd_fail;
+
+        *(registers_1_addr + CRDCS_WRITE_TX) = CMDHEADER;
+        *(registers_1_addr + CRDCS_WRITE_TX) = 4;
+        *(registers_1_addr + CRDCS_WRITE_TX) = 0xC000 + DIGIPROG;
+        *(registers_1_addr + CRDCS_WRITE_TX) = image_requested_address & 0XFFFF;
+        *(registers_1_addr + CRDCS_WRITE_TX) = (image_requested_address >> 16) & 0xFFFF;
+        *(registers_1_addr + CRDCS_WRITE_TX) = return_bytes & 0XFFFF;
+        *(registers_1_addr + CRDCS_WRITE_TX) = (return_bytes >> 16) & 0xFFFF;
+        *(registers_1_addr + CRDCS_WRITE_TX) = CMDTRAILER + cmd_fail;
+
+        // update CMD_STATUS
+        *(registers_1_addr + CRDCS_CMD_STATUS) = 0x8000;
+
+
+        // now wait for fiber to respond
+        while (dtc_cmd_ready == 0) {
+
+            if (buffer_read == 1) break;
+
+            delayUs(1);
+            dtc_cmd_ready = *(registers_1_addr + CRDCS_CMD_READY);
+
+            while (dtc_cmd_ready == 1) {
+
+                *(registers_1_addr + CRDCS_CMD_STATUS) = 0x1000 + cmd_fail;
+                // starts reading DCS_RX_BUFFER contents
+                get_cmd_rx = *(registers_1_addr + CRDCS_READ_RX);
+
+                if (cmd_rx_cnt == 0) {
+                    // upon starting WHILE loop for processor with CMD_READY seen,
+                    // clear status register and written words register
+                    cmd_fail = 0;
+                    *(registers_1_addr + CRDCS_CMD_STATUS) = 0;
+
+                } else if (cmd_rx_cnt == 1) {  // must be buffer HEADER word
+
+                    if (get_cmd_rx != CMDHEADER)
+                        cmd_fail = cmd_fail + 1;
+
+                } else if (cmd_rx_cnt == 2) {  // must be buffer LENGTH word
+
+                    cmd_rx_size = get_cmd_rx;
+                    if (get_cmd_rx == 0) {
+                        cmd_fail = cmd_fail + 2;
+                    } else if (get_cmd_rx >= MAX_BUFFER_SIZE) {
+                        // limit DCX_TX_BUFFER size to FIFO size in firmware
+                        cmd_fail = cmd_fail + 4;
+                        cmd_rx_size = MAX_BUFFER_SIZE - 4;
+                    }
+
+                } else if (cmd_rx_cnt == 3) {  // must be COMMAND ID word
+
+                    proc_commandID = get_cmd_rx & 0x0FFF;
+                    if ((get_cmd_rx & 0xF000) != 0xC000)
+                        cmd_fail = cmd_fail + 8;
+
+                } else if (cmd_rx_cnt == (4 + cmd_rx_size)) { // must be at the end of buffer with TRAILER word
+
+                    *(registers_1_addr + CRDCS_DIAG_DATA) = dtcPtr; // DCS write payload size
+
+                    // pass number of payload words to DTCInterface/DRACRegister register 255
+                    // and CMD_FAIL to DTCInterface/DRACRegister register 128
+
+                    if (get_cmd_rx == CMDTRAILER) {
+                        *(registers_1_addr + CRDCS_CMD_STATUS) = 0x2000 + cmd_fail;
+                    } else {
+                        cmd_fail = cmd_fail + 16;
+                    }
+
+                    dtc_cmd_ready = 0;
+                    buffer_read   = 1;
+                    break;
+
+                } else {  // must be payload => start filling DTCBUFFER
+
+                    // stop filling dtcbuffer when DCS_TX_BUFFER is overflowing
+                    if (cmd_rx_cnt > (MAX_BUFFER_SIZE - 1)) {
+                        cmd_fail = cmd_fail + 32;
+                    } else {
+                        dtcbuffer[dtcPtr] = get_cmd_rx;
+                    }
+
+                    dtcPtr++;
+                }   // end if (cmd_rx_cnt)
+
+                cmd_rx_cnt++;
+            }   // end while (dtc_cmd_ready == 1)
+        }   // end while (dtc_cmd_ready == 0)
+
+        // fill PAGE_GLOBAL_BUFFER and exit
+        for (int i=0;i<cmd_rx_size;i++) {
+            page_global_buffer[i*2]    = (uint8_t) (dtcbuffer[i] & 0XFF);
+            page_global_buffer[i*2+1]  = (uint8_t) (dtcbuffer[i] >> 8);
+        }
+
+    } // end  if (UseUART == 1)
     
+    start_page_address = image_requested_address;
+    end_page_address = image_requested_address + return_bytes - 1u;
+
+    return;
+}
+#endif
+
     
     /*
     * Module: dp_get_data_block_address

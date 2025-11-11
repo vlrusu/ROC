@@ -174,8 +174,12 @@
 #define READPREAMP  277 // 0x115 - fiber version of DUMPSETTINGS: execute with Single DCS_WRITE of channel number followed by DCS_BLOCK_READ of 4 or 384 gain/thresh values
 #define INITBYFIBER 278 // 0x116 - fiber version of INITDIGIS: execute with Single DCS_WRITE of any value (ignored) followed by DCS_BLOCK_READ of 2 cal/hv errors
 #define GETPANELID  279 // 0x117 - fiber version of RS485_ID_CMD: execute with Single DCS_WRITE of any value (ignored) followed by read via Single DCS_READ
-#define REMOTEPROG  384 // 0x280 - fiber version of IAPROC: execute with BLOCK WRITE of 32 parameters, with first parameter specifying the action to take
+#define REMOTEPROG  384 // 0x180 - fiber version of IAPROC: execute with BLOCK WRITE of 3 parameters, with first parameter specifying the action to take
                         //       - if action=7, follow with a BLOCK_READ of N words as specified by (param[4]<<16)+param[3]
+#define DIGIPROG    385 // 0x181 - fiber version of PROGRAMDIGI: execute with BLOCK WRITE of 2 parameters,
+                        //         with first parameter specifying the DIGI (0=CAL, 1=HV) and the second parameter the action to take
+                        //       - if action=3, follow with a BLOCK_READ of 4 words specifying address_offset and number_bytes to read from image
+                        //       -              and BLOCK_WRITE of requested words. Repeat until address_offset=0 and number_bytes=0
 #define DIAGDATA    511 // 0x1FF - Block RD of assorted diagnostics, started by a single WR of any value
 
 // RS485 commands: can be from 0 to 255
@@ -530,6 +534,10 @@ volatile uint32_t * registers_0_addr;
 volatile uint32_t * registers_1_addr;
 // MT added for RS485 commands
 volatile uint32_t * registers_2_addr;
+
+
+volatile uint16_t dtc_cmd_ready;
+
 
 extern int readout_maxDelay;
 extern int readout_mode;

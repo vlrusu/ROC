@@ -102,6 +102,16 @@ DPULONG old_progress = 0;
 DPULONG new_progress;
 #endif
 
+/*
+* MT added 10/2025 for DIGI programming via fiber and initialized in "dp_init_vars(void)"
+*/
+DPUINT  UseUART = 1;   /* Default is set to use UART for programming the DIGI */
+DPUINT spi_buf_incr;
+DPUINT shared_buf_incr;
+DPUCHAR spi_output_fiber_buffer[SPI_BUFFER_BYTE_SIZE];
+DPUCHAR G5M_shared_fiber_buf[256] = {0};
+
+
 DPULONG DataIndex;
 DPUCHAR pgmmode;
 DPUCHAR pgmmode_flag;	/* Used to identify if the ISC_ENABLE was executed */
@@ -145,6 +155,17 @@ void dp_init_vars(void)
     device_ID = 0u;
     device_rev = 0u;
     dp_flush_spi_buffers();
+
+    if (UseUART == 0) {   // initialize buffers to be used for fiber DIGI programming
+        spi_buf_incr = 0u;
+        shared_buf_incr = 0u;
+        for (int i = 0; i < SPI_BUFFER_BYTE_SIZE; i++) {
+            spi_output_fiber_buffer[i] = 0;
+        }
+        for (int i = 0; i < 256; i++) {
+            G5M_shared_fiber_buf[i] = 0;
+        }
+    }
     
     return;
 }
@@ -152,8 +173,10 @@ void dp_init_vars(void)
 #ifdef ENABLE_DISPLAY
 void dp_read_idcode_action(void)
 {
-    dp_display_text("\r\nActID = ");
-    dp_display_value(device_ID,HEX);
+    if (UseUART == 1) {
+        dp_display_text("\r\nActID = ");
+        dp_display_value(device_ID,HEX);
+    }
     return;
 }
 #endif
