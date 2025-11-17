@@ -884,6 +884,36 @@ int main() {
             break;
 
 
+            case READUSERCODE:
+
+            // update CMD_STATUS
+            *(registers_1_addr + CRDCS_CMD_STATUS) = 0x4000 + cmd_fail;
+
+            // writing only LBS 16-bit of 32 bits APB bus
+            *(registers_1_addr + CRDCS_WRITE_TX) = CMDHEADER;
+            // not until we can deal with DIGI_WRITE while fiber is in control of DIGI registers
+            *(registers_1_addr + CRDCS_WRITE_TX) = 4;
+            *(registers_1_addr + CRDCS_WRITE_TX) = 0xC000 + proc_commandID;
+
+            // fill payload with 16-bit words
+
+            uint8_t duser_buffer [1024];
+            status = SYS_get_user_code(duser_buffer, 0u);
+
+
+            for (uint16_t i = 0; i < 4; i++) {
+                *(registers_1_addr + CRDCS_WRITE_TX) =
+                        (0x00FF & duser_buffer[i]);
+            }
+
+
+            *(registers_1_addr + CRDCS_WRITE_TX) = CMDTRAILER;
+
+            // update CMD_STATUS
+            *(registers_1_addr + CRDCS_CMD_STATUS) = 0x8000 + cmd_fail;
+
+            break;
+
             // service "adc_read/adc_write" via fiber
             case TALKTOADC:
 
@@ -2114,7 +2144,7 @@ int main() {
                 for(erase_count = 0;erase_count<file_size_in_blocks;erase_count++)
                 {
                     FLASH_erase_64k_block(erase_address);
-                    delay1(50000);
+                    delay1(100000);
                     erase_address+=0x10000;
                 }
                 break;
@@ -2151,7 +2181,7 @@ int main() {
                 case 7:
                 startAddr   = progr_param_1;    // start reading address
                 nBytes      = progr_param_2;    // no. of bytes to read from SPI
-                if (nWords>=255) nWords = 254;  // maximum allowed number of words to be read from FLASH
+//                if (nWords>=255) nWords = 254;  // maximum allowed number of words to be read from FLASH
 
                 list_flash_dir_fiber(startAddr, nBytes, flash_read_buf);
 
@@ -2805,15 +2835,28 @@ int main() {
 
                     uint8_t data_buffer[16];
                     uint8_t dinfo_buffer[36];
+
                     uint8_t status;
                     status = SYS_get_serial_number(data_buffer, 0);
                     status = SYS_get_design_info(dinfo_buffer, 0);
+
                     outBuffer[bufcount++] = GETDEVICEID;
                     bufWrite(outBuffer, &bufcount, 52, 2);
                     for (uint8_t i = 0; i < 16; i++)
                         outBuffer[bufcount++] = data_buffer[i];
                     for (uint8_t i = 0; i < 36; i++)
                         outBuffer[bufcount++] = dinfo_buffer[i];
+
+                    outBufSend(g_uart, outBuffer, bufcount);
+
+                }else if (commandID == GETUSERCODE){
+                    uint8_t data1_buffer [1024];
+
+                    status = SYS_get_user_code(data1_buffer, 0u);
+                    outBuffer[bufcount++] = GETUSERCODE;
+                    bufWrite(outBuffer, &bufcount, 4, 2);
+                    for (uint8_t i = 0; i < 4; i++)
+                         outBuffer[bufcount++] = data1_buffer[i];
                     outBufSend(g_uart, outBuffer, bufcount);
 
                 } else if (commandID == GETILP) {

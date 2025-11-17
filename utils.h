@@ -68,6 +68,7 @@
 #define GETILP 22
 #define GETGITREV 23
 #define NVMWRITE 24
+#define GETUSERCODE 25
 
 //DDR command ID
 #define DDRSETUP 50
@@ -174,6 +175,8 @@
 #define READPREAMP  277 // 0x115 - fiber version of DUMPSETTINGS: execute with Single DCS_WRITE of channel number followed by DCS_BLOCK_READ of 4 or 384 gain/thresh values
 #define INITBYFIBER 278 // 0x116 - fiber version of INITDIGIS: execute with Single DCS_WRITE of any value (ignored) followed by DCS_BLOCK_READ of 2 cal/hv errors
 #define GETPANELID  279 // 0x117 - fiber version of RS485_ID_CMD: execute with Single DCS_WRITE of any value (ignored) followed by read via Single DCS_READ
+#define READUSERCODE 280 //
+
 #define REMOTEPROG  384 // 0x180 - fiber version of IAPROC: execute with BLOCK WRITE of 3 parameters, with first parameter specifying the action to take
                         //       - if action=7, follow with a BLOCK_READ of N words as specified by (param[4]<<16)+param[3]
 #define DIGIPROG    385 // 0x181 - fiber version of PROGRAMDIGI: execute with BLOCK WRITE of 2 parameters,

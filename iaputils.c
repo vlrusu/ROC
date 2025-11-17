@@ -344,6 +344,7 @@ void list_flash_dir_fiber(uint32_t start_addr, uint32_t length, uint16_t* flash_
 
     uint8_t  manufacturer_id;
     uint8_t  device_id;
+    uint16_t BLOCK = 128;
 
     FLASH_init();
 
@@ -353,15 +354,25 @@ void list_flash_dir_fiber(uint32_t start_addr, uint32_t length, uint16_t* flash_
             &manufacturer_id,
             &device_id
     );
-    FLASH_read(start_addr,g_read_buf,length);
 
 
-// fill FLASH_TO_FIBER buffer to send back to the DTC
-    uint8_t ieven = 0;
-    for(uint8_t i=0;i<length;i+=2){
+
+    for (int  i=0; i<length/BLOCK; i++) {
+
+
+        //readback what I just wrote
+        delay1(5000); //increase the delay
+        FLASH_read(start_addr+i*BLOCK,&g_read_buf[i*BLOCK],BLOCK);
+    }
+
+    //flash_to_fiber is dimensioned to 512 uint16_t. Max allowed by firmware (FIFOs) is ~800, so 512
+    // so max readable is 1kiB
+    // fill FLASH_TO_FIBER buffer to send back to the DTC
+    uint16_t ieven = 0;
+    for(uint16_t i=0;i<length;i+=2){
         flash_to_fiber[ieven] = (g_read_buf[i+1]<<8) + g_read_buf[i];
         ieven++;
-   }
+    }
 
 }
 
@@ -372,7 +383,7 @@ void write_flash_directory(uint16_t nImages,uint32_t* addresses)
 
     FLASH_init();
 
-        FLASH_global_unprotect();
+    FLASH_global_unprotect();
 
     FLASH_erase_64k_block(0);
     delay1(500);
@@ -380,22 +391,22 @@ void write_flash_directory(uint16_t nImages,uint32_t* addresses)
     for (uint8_t i_image = 0 ; i_image < nImages;){
         uint32_t address1 = addresses[i_image];
         uint8_t buf[4];
-           buf[3] = (uint8_t)((address1 >> 24) & 0xFF);
-           buf[2] = (uint8_t)((address1 >> 16) & 0xFF);
-           buf[1] = (uint8_t)((address1 >> 8) & 0xFF);
-           buf[0] = (uint8_t)(address1 & 0xFF);
-           FLASH_program(4*i_image , buf, 4);
-           delay1(5000);
-           FLASH_read(4*i_image,g_read_buf,4);
-           if (memcmp(buf,g_read_buf,4)) {
-               FLASH_erase_64k_block(address1);
-               delay1(100000);
-               g_fail++;
-               if (g_fail < MAXFAIL)
-                   continue; //this will get stuck here until MAXFAIL reached
-           }
+        buf[3] = (uint8_t)((address1 >> 24) & 0xFF);
+        buf[2] = (uint8_t)((address1 >> 16) & 0xFF);
+        buf[1] = (uint8_t)((address1 >> 8) & 0xFF);
+        buf[0] = (uint8_t)(address1 & 0xFF);
+        FLASH_program(4*i_image , buf, 4);
+        delay1(5000);
+        FLASH_read(4*i_image,g_read_buf,4);
+        if (memcmp(buf,g_read_buf,4)) {
+            FLASH_erase_64k_block(address1);
+            delay1(100000);
+            g_fail++;
+            if (g_fail < MAXFAIL)
+                continue; //this will get stuck here until MAXFAIL reached
+        }
 
-           i_image++;
+        i_image++;
 
 
     }
@@ -416,7 +427,8 @@ void write_flash_directory_fiber(uint16_t nImages, uint32_t* addresses, uint16_t
 
     FLASH_erase_64k_block(0);
 
-    delay1(500);
+
+    delay1(5000000);
 
     for (uint8_t i_image = 0 ; i_image < nImages;){
 
@@ -429,18 +441,18 @@ void write_flash_directory_fiber(uint16_t nImages, uint32_t* addresses, uint16_t
         buf[0] = (uint8_t)(address1 & 0xFF);
 
         FLASH_program(4*i_image , buf, 4);
-        delay1(5000);
+        delay1(50000);
 
         FLASH_read(4*i_image,g_read_buf,4);
 
         // when written vs read-back word comparison fails
         if (memcmp(buf,g_read_buf,4)) {
-            FLASH_erase_64k_block(address1);
-            delay1(100000);
-            *g16_fail++;
-            if (*g16_fail < MAXFAIL)
-                continue; //this will get stuck here until MAXFAIL reached
-           }
+            //            FLASH_erase_64k_block(address1);
+            //            delay1(100000);
+            (*g16_fail)++;
+            //            if (*g16_fail < MAXFAIL)
+            //                continue; //this will get stuck here until MAXFAIL reached
+        }
 
         i_image++;
     }
@@ -460,7 +472,7 @@ void copy_to_flash(uint8_t * g_buffer)
         //readback what I just wrote
         delay1(5000); //increase the delay
         FLASH_read(readback_address+i*BLOCK,&g_read_buf[i*BLOCK],BLOCK);
-//add another delay here
+        //add another delay here
         if (memcmp(&g_buffer[i*BLOCK],&g_read_buf[i*BLOCK],BLOCK)) {  //this will get stuck here until MAXFAIL reached
             FLASH_erase_64k_block(g_flash_address+i*BLOCK);
             dp_display_value(g_flash_address+i*BLOCK, HEX);
@@ -745,10 +757,10 @@ void load_spi_flash_at_address(uint32_t index_address)
 
         FLASH_erase_64k_block(erase_address);
         delay1(50000);
-//        FLASH_read(erase_address,g_read_buf,32);
+        //        FLASH_read(erase_address,g_read_buf,32);
         erase_address+=0x10000;
-//        erase_address+=0x1000;
-/*        if(g_read_buf[0] != 0xFF)
+        //        erase_address+=0x1000;
+        /*        if(g_read_buf[0] != 0xFF)
         {
 
             break;
@@ -772,9 +784,9 @@ void load_spi_flash_at_address(uint32_t index_address)
         if(length>0)
         {
             copy_to_flash(g_write_buffer);
- //           for (uint16_t i = 0 ; i < BUFFER_SIZE; i++){
- //               UART_send (&g_uart, g_read_buffer, BUFFER_SIZE);
- //           }
+            //           for (uint16_t i = 0 ; i < BUFFER_SIZE; i++){
+            //               UART_send (&g_uart, g_read_buffer, BUFFER_SIZE);
+            //           }
             //memcpy(ddr_add1,g_page_buffer,length);
             //ddr_add1 +=  length;
         }
@@ -804,7 +816,7 @@ void load_spi_flash_at_address_fiber(uint32_t index_address, uint8_t* fiber_to_f
 
         // MEMCMP returns 1 if it fails
         if (memcmp(&fiber_to_flash[i*BLOCK],&g_read_buf[i*BLOCK],BLOCK)) {
-            *fail_mask += (i<<1);
+            *fail_mask += (1<<i);
         }
     }
 
