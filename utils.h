@@ -506,8 +506,8 @@ extern uint16_t default_gains_hv[96];
 extern uint16_t default_threshs_cal[96];
 extern uint16_t default_threshs_hv[96];
 
-volatile uint32_t channel_mask[3];
-volatile uint32_t mapped_channel_mask[3];
+extern volatile uint32_t channel_mask[3];
+extern volatile uint32_t mapped_channel_mask[3];
 extern uint32_t thischanmask;
 
 extern uint8_t channel_map[96];
@@ -532,14 +532,14 @@ extern uint8_t rx_buff[100];
 extern uint8_t buffer[256]; // buffer for reading from serial port
 extern uint32_t writePtr;
 
-volatile uint32_t * registers_0_addr;
+extern volatile uint32_t * registers_0_addr;
 // MT added for DCS commands
-volatile uint32_t * registers_1_addr;
+extern volatile uint32_t * registers_1_addr;
 // MT added for RS485 commands
-volatile uint32_t * registers_2_addr;
+extern volatile uint32_t * registers_2_addr;
 
 
-volatile uint16_t dtc_cmd_ready;
+extern volatile uint16_t dtc_cmd_ready;
 
 
 extern int readout_maxDelay;

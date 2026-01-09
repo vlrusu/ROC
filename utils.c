@@ -47,6 +47,15 @@ uint8_t rx_buff[100];
 uint8_t buffer[256]; // buffer for reading from serial port
 uint32_t writePtr;
 
+volatile uint32_t channel_mask[3];
+volatile uint32_t mapped_channel_mask[3];
+
+volatile uint32_t * registers_0_addr;
+volatile uint32_t * registers_1_addr;
+volatile uint32_t * registers_2_addr;
+
+volatile uint16_t dtc_cmd_ready;
+
 uint16_t bufcount;
 uint16_t bufcount_place_holder;
 uint16_t readout_obloc;
