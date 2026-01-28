@@ -570,21 +570,21 @@ int main() {
 
             }
 
-	    else if (rs485_rx_cmd == RS485_HB_CMD){
-	      *(registers_2_addr + CRRS485_TX_WRITE) = loopCount & 0xFFFF;
-	    }
+            else if (rs485_rx_cmd == RS485_HB_CMD){
+                *(registers_2_addr + CRRS485_TX_WRITE) = loopCount & 0xFFFF;
+            }
 
-        else if (rs485_rx_cmd == RS485_ID_CMD){
-            uint8_t nvmadmin[4] = {0x00};
-             uint8_t text[280] = {0x0};
-            SYS_secure_nvm_read(PANELNVMADDRESS, 0, &nvmadmin[0], text, 252u, 0);
-            uint16_t reply = (text[1] << 8) | text[0];
-          *(registers_2_addr + CRRS485_TX_WRITE) = reply;
-        }
+            else if (rs485_rx_cmd == RS485_ID_CMD){
+                uint8_t nvmadmin[4] = {0x00};
+                uint8_t text[280] = {0x0};
+                SYS_secure_nvm_read(PANELNVMADDRESS, 0, &nvmadmin[0], text, 252u, 0);
+                uint16_t reply = (text[1] << 8) | text[0];
+                *(registers_2_addr + CRRS485_TX_WRITE) = reply;
+            }
 
-        else {
-            *(registers_2_addr + CRRS485_TX_WRITE) = 0xDEAD;
-        }
+            else {
+                *(registers_2_addr + CRRS485_TX_WRITE) = 0xDEAD;
+            }
 
             *(registers_2_addr + CRRS485_TX_START) = 1;
             *(registers_2_addr + CRRS485_TX_START) = 0;
@@ -713,7 +713,7 @@ int main() {
         uint8_t  status     = 0xFF;
         uint16_t fiber_value= 0;
         uint16_t preamp_type= 0;
-//        uint8_t  chan_mask  = 16;
+        //        uint8_t  chan_mask  = 16;
         uint8_t  chby8_mask  = 16;
         uint16_t progr_action  = 0;
         uint32_t progr_param_1 = 0;
@@ -722,8 +722,8 @@ int main() {
 
         switch (proc_commandID) {
 
-            // example of single data output to DCS_TX_BUFFER
-            case TESTDCSNGL:
+        // example of single data output to DCS_TX_BUFFER
+        case TESTDCSNGL:
 
             // update CMD_STATUS
             *(registers_1_addr + CRDCS_CMD_STATUS) = 0x4000 + cmd_fail;
@@ -742,7 +742,7 @@ int main() {
 
 
             // example of block data output to DCS_TX_BUFFER
-            case TESTDCSBLK:
+        case TESTDCSBLK:
 
             // update CMD_STATUS
             *(registers_1_addr + CRDCS_CMD_STATUS) = 0x4000 + cmd_fail;
@@ -764,61 +764,61 @@ int main() {
 
 
             // write to DCS_TX Buffer data as in READMONADCS
-            case READSPI:
+        case READSPI:
 
             // update CMD_STATUS
             *(registers_1_addr + CRDCS_CMD_STATUS) = 0x4000 + cmd_fail;
 
-             // write header
-             *(registers_1_addr + CRDCS_WRITE_TX) = CMDHEADER;
-             *(registers_1_addr + CRDCS_WRITE_TX) = 36;
-             *(registers_1_addr + CRDCS_WRITE_TX) = 0xC000 + proc_commandID;
+            // write header
+            *(registers_1_addr + CRDCS_WRITE_TX) = CMDHEADER;
+            *(registers_1_addr + CRDCS_WRITE_TX) = 36;
+            *(registers_1_addr + CRDCS_WRITE_TX) = 0xC000 + proc_commandID;
 
-             // fill up payload with 16-bit words. NB: use only LBS 16-bit of 32 bits APB bus
-             uint32_t spi32;
-             for (uint8_t i = 0 ; i < 2; i++) {
-                 for (uint8_t j = 0 ; j < 12; j++) {
-                     SPI_set_slave_select( &g_spi[i] , ((j>=8)?SPI_SLAVE_2:(j<4?SPI_SLAVE_0:SPI_SLAVE_1)));
+            // fill up payload with 16-bit words. NB: use only LBS 16-bit of 32 bits APB bus
+            uint32_t spi32;
+            for (uint8_t i = 0 ; i < 2; i++) {
+                for (uint8_t j = 0 ; j < 12; j++) {
+                    SPI_set_slave_select( &g_spi[i] , ((j>=8)?SPI_SLAVE_2:(j<4?SPI_SLAVE_0:SPI_SLAVE_1)));
 
-                     uint16_t addr = (j%4 <<11 );
-                     SPI_transfer_frame( &g_spi[i], addr);
-                     SPI_transfer_frame( &g_spi[i], addr);
-                     spi32 = SPI_transfer_frame( &g_spi[i], addr);
+                    uint16_t addr = (j%4 <<11 );
+                    SPI_transfer_frame( &g_spi[i], addr);
+                    SPI_transfer_frame( &g_spi[i], addr);
+                    spi32 = SPI_transfer_frame( &g_spi[i], addr);
 
-                     SPI_clear_slave_select( &g_spi[i] , ((j>=8)?SPI_SLAVE_2:(j<4?SPI_SLAVE_0:SPI_SLAVE_1)));
+                    SPI_clear_slave_select( &g_spi[i] , ((j>=8)?SPI_SLAVE_2:(j<4?SPI_SLAVE_0:SPI_SLAVE_1)));
 
-                     *(registers_1_addr + CRDCS_WRITE_TX) = (0x0000FFFF & spi32);
-                 }
-             }
+                    *(registers_1_addr + CRDCS_WRITE_TX) = (0x0000FFFF & spi32);
+                }
+            }
 
-             uint16_t tvs_val[4] = {0};
-             for (uint8_t i =0; i<4; i++){
-                 *(registers_0_addr+REG_ROC_TVS_ADDR) = i;
-                 delayUs(1);
-                 tvs_val[i] = *(registers_0_addr + REG_ROC_TVS_VAL);
+            uint16_t tvs_val[4] = {0};
+            for (uint8_t i =0; i<4; i++){
+                *(registers_0_addr+REG_ROC_TVS_ADDR) = i;
+                delayUs(1);
+                tvs_val[i] = *(registers_0_addr + REG_ROC_TVS_VAL);
 
-                 *(registers_1_addr + CRDCS_WRITE_TX) = tvs_val[i];
-                 delayUs(1);
-             }
+                *(registers_1_addr + CRDCS_WRITE_TX) = tvs_val[i];
+                delayUs(1);
+            }
 
-             // give TWI control to uProc before calling DIGI_READ/WRITE
-             //*(registers_0_addr + REG_DIGIRW_SEL) = 1;
+            // give TWI control to uProc before calling DIGI_READ/WRITE
+            //*(registers_0_addr + REG_DIGIRW_SEL) = 1;
 
-             for (uint8_t ihvcal=1; ihvcal<3; ihvcal++){
-                 for (uint8_t i =0; i<4; i++){
-                         digi_write(DG_ADDR_TVS_ADDR, i, ihvcal);
+            for (uint8_t ihvcal=1; ihvcal<3; ihvcal++){
+                for (uint8_t i =0; i<4; i++){
+                    digi_write(DG_ADDR_TVS_ADDR, i, ihvcal);
 
-                         delayUs(1);
-                         tvs_val[i] = digi_read(DG_ADDR_TVS_VAL, ihvcal);
+                    delayUs(1);
+                    tvs_val[i] = digi_read(DG_ADDR_TVS_VAL, ihvcal);
 
-                         *(registers_1_addr + CRDCS_WRITE_TX) = tvs_val[i];
-                         delayUs(1);
-                 }
-             }
-             // return TWI control to fiber
-             //*(registers_0_addr + REG_DIGIRW_SEL) = 0;
-             // write trailer
-             *(registers_1_addr + CRDCS_WRITE_TX) = CMDTRAILER;
+                    *(registers_1_addr + CRDCS_WRITE_TX) = tvs_val[i];
+                    delayUs(1);
+                }
+            }
+            // return TWI control to fiber
+            //*(registers_0_addr + REG_DIGIRW_SEL) = 0;
+            // write trailer
+            *(registers_1_addr + CRDCS_WRITE_TX) = CMDTRAILER;
 
             // update CMD_STATUS
             *(registers_1_addr + CRDCS_CMD_STATUS) = 0x8000 + cmd_fail;
@@ -827,7 +827,7 @@ int main() {
 
 
             // read back payload from DCS BLOCK WR
-            case READBACKBLK:
+        case READBACKBLK:
 
             // update CMD_STATUS
             *(registers_1_addr + CRDCS_CMD_STATUS) = 0x4000 + cmd_fail;
@@ -849,7 +849,7 @@ int main() {
 
 
             // write to DCS_TX Buffer data as in GETDEVICEID
-            case READDEVICE:
+        case READDEVICE:
 
             // update CMD_STATUS
             *(registers_1_addr + CRDCS_CMD_STATUS) = 0x4000 + cmd_fail;
@@ -884,7 +884,7 @@ int main() {
             break;
 
 
-            case READUSERCODE:
+        case READUSERCODE:
 
             // update CMD_STATUS
             *(registers_1_addr + CRDCS_CMD_STATUS) = 0x4000 + cmd_fail;
@@ -915,7 +915,7 @@ int main() {
             break;
 
             // service "adc_read/adc_write" via fiber
-            case TALKTOADC:
+        case TALKTOADC:
 
             // update CMD_STATUS
             *(registers_1_addr + CRDCS_CMD_STATUS) = 0x4000 + cmd_fail;
@@ -965,7 +965,7 @@ int main() {
 
 
             // service "digi_read/digi_write" via fiber
-            case TALKTODIGI:
+        case TALKTODIGI:
 
             // update CMD_STATUS
             *(registers_1_addr + CRDCS_CMD_STATUS) = 0x4000 + cmd_fail;
@@ -973,9 +973,9 @@ int main() {
             // defaults from Python
             fiber_rw = 0;                // (0 for RD, 1 for WR)
             uint8_t digi_hvcal = 0; // for DIGI selection:
-                                    //  0 -> both CAL and HV, 1-> CAL only, 2 -> HV only)
-                                    //  3 for specific register RW
-                                    //  4-15 for ADC R/W to ADC channel 0-11
+            //  0 -> both CAL and HV, 1-> CAL only, 2 -> HV only)
+            //  3 for specific register RW
+            //  4-15 for ADC R/W to ADC channel 0-11
             uint16_t digi_addr = 16;
             uint32_t digi_data = 16;
             uint16_t data_low = 0;
@@ -1054,7 +1054,7 @@ int main() {
             break;
 
 
-            case FINDALIGN:
+        case FINDALIGN:
 
             // update CMD_STATUS
             *(registers_1_addr + CRDCS_CMD_STATUS) = 0x4000 + cmd_fail;
@@ -1336,7 +1336,7 @@ int main() {
             break;
 
 
-            case READDATA:
+        case READDATA:
             // update CMD_STATUS
             *(registers_1_addr + CRDCS_CMD_STATUS) = 0x4000 + cmd_fail;
 
@@ -1500,42 +1500,42 @@ int main() {
                           bufWrite(outBuffer, &bufcount, fiber_value, 2);
                           outBufSend(g_uart, outBuffer, bufcount);
              */
-             // return TWI control to fiber
-             //*(registers_0_addr + REG_DIGIRW_SEL) = 0;
+            // return TWI control to fiber
+            //*(registers_0_addr + REG_DIGIRW_SEL) = 0;
 
-             *(registers_1_addr + CRDCS_WRITE_TX) = CMDHEADER;
-             *(registers_1_addr + CRDCS_WRITE_TX) = 20;
-             *(registers_1_addr + CRDCS_WRITE_TX) = 0xC000 + proc_commandID;
-             *(registers_1_addr + CRDCS_WRITE_TX) = adc_mode;
-             *(registers_1_addr + CRDCS_WRITE_TX) = tdc_mode;
-             *(registers_1_addr + CRDCS_WRITE_TX) = num_lookback;
-             *(registers_1_addr + CRDCS_WRITE_TX) = num_samples;
-             *(registers_1_addr + CRDCS_WRITE_TX) = (num_triggers & 0xFFFF);
-             *(registers_1_addr + CRDCS_WRITE_TX) = (num_triggers & 0xFFFF0000)>>16;
-             *(registers_1_addr + CRDCS_WRITE_TX) = (channel_mask[0] & 0xFFFF);
-             *(registers_1_addr + CRDCS_WRITE_TX) = (channel_mask[0] & 0xFFFF0000)>>16;
-             *(registers_1_addr + CRDCS_WRITE_TX) = (channel_mask[1] & 0xFFFF);
-             *(registers_1_addr + CRDCS_WRITE_TX) = (channel_mask[1] & 0xFFFF0000)>>16;
-             *(registers_1_addr + CRDCS_WRITE_TX) = (channel_mask[2] & 0xFFFF);
-             *(registers_1_addr + CRDCS_WRITE_TX) = (channel_mask[2] & 0xFFFF0000)>>16;
-             *(registers_1_addr + CRDCS_WRITE_TX) = enable_pulser;
-             *(registers_1_addr + CRDCS_WRITE_TX) = marker_clock;
-             *(registers_1_addr + CRDCS_WRITE_TX) = mode;
-             *(registers_1_addr + CRDCS_WRITE_TX) = clock;
-             *(registers_1_addr + CRDCS_WRITE_TX) = digi_read(DG_ADDR_MASK1,hvcal);
-             *(registers_1_addr + CRDCS_WRITE_TX) = digi_read(DG_ADDR_MASK2,hvcal);
-             *(registers_1_addr + CRDCS_WRITE_TX) = digi_read(DG_ADDR_MASK3,hvcal);
-             *(registers_1_addr + CRDCS_WRITE_TX) = digi_read(DG_ADDR_ENABLE_PULSER,hvcal);
-             *(registers_1_addr + CRDCS_WRITE_TX) = CMDTRAILER;
+            *(registers_1_addr + CRDCS_WRITE_TX) = CMDHEADER;
+            *(registers_1_addr + CRDCS_WRITE_TX) = 20;
+            *(registers_1_addr + CRDCS_WRITE_TX) = 0xC000 + proc_commandID;
+            *(registers_1_addr + CRDCS_WRITE_TX) = adc_mode;
+            *(registers_1_addr + CRDCS_WRITE_TX) = tdc_mode;
+            *(registers_1_addr + CRDCS_WRITE_TX) = num_lookback;
+            *(registers_1_addr + CRDCS_WRITE_TX) = num_samples;
+            *(registers_1_addr + CRDCS_WRITE_TX) = (num_triggers & 0xFFFF);
+            *(registers_1_addr + CRDCS_WRITE_TX) = (num_triggers & 0xFFFF0000)>>16;
+            *(registers_1_addr + CRDCS_WRITE_TX) = (channel_mask[0] & 0xFFFF);
+            *(registers_1_addr + CRDCS_WRITE_TX) = (channel_mask[0] & 0xFFFF0000)>>16;
+            *(registers_1_addr + CRDCS_WRITE_TX) = (channel_mask[1] & 0xFFFF);
+            *(registers_1_addr + CRDCS_WRITE_TX) = (channel_mask[1] & 0xFFFF0000)>>16;
+            *(registers_1_addr + CRDCS_WRITE_TX) = (channel_mask[2] & 0xFFFF);
+            *(registers_1_addr + CRDCS_WRITE_TX) = (channel_mask[2] & 0xFFFF0000)>>16;
+            *(registers_1_addr + CRDCS_WRITE_TX) = enable_pulser;
+            *(registers_1_addr + CRDCS_WRITE_TX) = marker_clock;
+            *(registers_1_addr + CRDCS_WRITE_TX) = mode;
+            *(registers_1_addr + CRDCS_WRITE_TX) = clock;
+            *(registers_1_addr + CRDCS_WRITE_TX) = digi_read(DG_ADDR_MASK1,hvcal);
+            *(registers_1_addr + CRDCS_WRITE_TX) = digi_read(DG_ADDR_MASK2,hvcal);
+            *(registers_1_addr + CRDCS_WRITE_TX) = digi_read(DG_ADDR_MASK3,hvcal);
+            *(registers_1_addr + CRDCS_WRITE_TX) = digi_read(DG_ADDR_ENABLE_PULSER,hvcal);
+            *(registers_1_addr + CRDCS_WRITE_TX) = CMDTRAILER;
 
-              // update CMD_STATUS
-             *(registers_1_addr + CRDCS_CMD_STATUS) = 0x8000 + cmd_fail;
+            // update CMD_STATUS
+            *(registers_1_addr + CRDCS_CMD_STATUS) = 0x8000 + cmd_fail;
 
-              break;
+            break;
 
 
-              // set PREAMP GAINS
-            case PREAMPGAIN:
+            // set PREAMP GAINS
+        case PREAMPGAIN:
 
             // update CMD_STATUS
             *(registers_1_addr + CRDCS_CMD_STATUS) = 0x4000 + cmd_fail;
@@ -1571,7 +1571,7 @@ int main() {
 
 
             // set PREAMP THRESHOLD
-            case PREAMPTHRESH:
+        case PREAMPTHRESH:
 
             // update CMD_STATUS
             *(registers_1_addr + CRDCS_CMD_STATUS) = 0x4000 + cmd_fail;
@@ -1606,7 +1606,7 @@ int main() {
             break;
 
 
-            case PULSERON:
+        case PULSERON:
 
             // update CMD_STATUS
             *(registers_1_addr + CRDCS_CMD_STATUS) = 0x4000 + cmd_fail;
@@ -1655,7 +1655,7 @@ int main() {
             break;
 
 
-            case PULSEROFF:
+        case PULSEROFF:
 
             // update CMD_STATUS
             *(registers_1_addr + CRDCS_CMD_STATUS) = 0x4000 + cmd_fail;
@@ -1668,7 +1668,7 @@ int main() {
             break;
 
 
-            case MEASURETHRESH:
+        case MEASURETHRESH:
 
             // update CMD_STATUS
             *(registers_1_addr + CRDCS_CMD_STATUS) = 0x4000 + cmd_fail;
@@ -1750,7 +1750,7 @@ int main() {
             break;
 
 
-            case READRATES:
+        case READRATES:
 
             // update CMD_STATUS
             *(registers_1_addr + CRDCS_CMD_STATUS) = 0x4000 + cmd_fail;
@@ -1805,7 +1805,7 @@ int main() {
             break;
 
 
-            case READGITREV:
+        case READGITREV:
 
             // update CMD_STATUS
             *(registers_1_addr + CRDCS_CMD_STATUS) = 0x4000 + cmd_fail;
@@ -1844,7 +1844,7 @@ int main() {
             break;
 
 
-            case READILP:
+        case READILP:
 
             // update CMD_STATUS
             *(registers_1_addr + CRDCS_CMD_STATUS) = 0x4000 + cmd_fail;
@@ -1882,7 +1882,7 @@ int main() {
             break;
 
 
-            case GETKEY:
+        case GETKEY:
             // update CMD_STATUS
             *(registers_1_addr + CRDCS_CMD_STATUS) = 0x4000 + cmd_fail;
 
@@ -1913,7 +1913,7 @@ int main() {
             break;
 
 
-            case WRITEPREAMP:
+        case WRITEPREAMP:
             // set gains and thresholds for all 96 CAL&HV channels
             // expected order is: 96xgain CAL, 96xgain HV, 96xthres CAL, 96xthres HV
 
@@ -1933,7 +1933,7 @@ int main() {
             break;
 
 
-            case WRITECALDAC:
+        case WRITECALDAC:
 
             // update CMD_STATUS
             *(registers_1_addr + CRDCS_CMD_STATUS) = 0x4000 + cmd_fail;
@@ -1970,7 +1970,7 @@ int main() {
             break;
 
 
-            case READPREAMP:
+        case READPREAMP:
 
             // update CMD_STATUS
             *(registers_1_addr + CRDCS_CMD_STATUS) = 0x4000 + cmd_fail;
@@ -2011,7 +2011,7 @@ int main() {
             break;
 
 
-            case INITBYFIBER:
+        case INITBYFIBER:
 
             // update CMD_STATUS
             *(registers_1_addr + CRDCS_CMD_STATUS) = 0x4000 + cmd_fail;
@@ -2046,15 +2046,32 @@ int main() {
             break;
 
 
-            // write to DCS_TX Buffer data as in RS485_ID_CMD
-            case GETPANELID:
+            // read/write to DCS_TX Buffer data as in RS485_ID_CMD
+        case GETPANELID:
 
             // update CMD_STATUS
             *(registers_1_addr + CRDCS_CMD_STATUS) = 0x4000 + cmd_fail;
 
+
+            uint8_t user_key[24] = {0x00};
+            uint8_t cmd = SNVM_NON_AUTHEN_TEXT_REQUEST_CMD;
+            fiber_rw= (uint8_t) dtcbuffer[0];   // -w
+            uint16_t addr = (uint16_t) dtcbuffer[1];
+            uint16_t fdata = (uint16_t) dtcbuffer[2];
+
             uint8_t nvmadmin[4] = {0x00};
             uint8_t text[280] = {0x0};
-            SYS_secure_nvm_read(PANELNVMADDRESS, 0, &nvmadmin[0], text, 252u, 0);
+            text[0] = fdata & 0xFF;
+            text[1] = (fdata >> 8) & 0xFF;
+
+            if (fiber_rw >0 ) {
+
+                status = SYS_secure_nvm_write(cmd, addr, &text[0], user_key, 0);
+            }
+            else{
+                status = SYS_secure_nvm_read(addr, 0, &nvmadmin[0], text, 252u, 0);
+            }
+
 
             uint16_t reply = (text[1] << 8) | text[0];
 
@@ -2072,7 +2089,7 @@ int main() {
             break;
 
 
-            case REMOTEPROG:   // ROC remote programming
+        case REMOTEPROG:   // ROC remote programming
 
             // update CMD_STATUS
             *(registers_1_addr + CRDCS_CMD_STATUS) = 0x4000 + cmd_fail;
@@ -2097,7 +2114,7 @@ int main() {
             uint16_t nImages    = 0;
             uint16_t failMask   = 0;
             uint16_t failCount  = 0;
-            uint8_t  cmd        = 0;
+            cmd        = 0;
             uint8_t  manufacturer_id;
             uint8_t  device_id;
             uint8_t  iap_status = 0xFF;
@@ -2118,15 +2135,15 @@ int main() {
             // start responding to Remote Programming ACTIONS
             switch (progr_action) {
 
-                case 1:
+            case 1:
                 //execute_bitstream_authenticate(rindex);
                 break;
 
-                case 2:
+            case 2:
                 //execute_iap_image_authenticate(rindex);
                 break;
 
-                case 3:
+            case 3:
                 startAddr       = progr_param_1;
                 fileSizeinbyte  = progr_param_2;
 
@@ -2149,7 +2166,7 @@ int main() {
                 }
                 break;
 
-                case 4:
+            case 4:
                 cmd             = IAP_PROGRAM_BY_SPIIDX_CMD;
                 spiaddr_or_idx  = progr_param_1;
 
@@ -2159,7 +2176,7 @@ int main() {
                 *(registers_1_addr + CRCDS_PROG_RETURN) = iap_status;
                 break;
 
-                case 5:
+            case 5:
                 cmd             = IAP_PROGRAM_BY_SPIADDR_CMD;
                 spiaddr_or_idx  = progr_param_1;
 
@@ -2169,7 +2186,7 @@ int main() {
                 *(registers_1_addr + CRCDS_PROG_RETURN) = iap_status;
                 break;
 
-                case 6:
+            case 6:
                 cmd = IAP_AUTOUPDATE_CMD;
 
                 iap_status = SYS_iap_service(cmd, spiaddr_or_idx);
@@ -2178,10 +2195,10 @@ int main() {
                 *(registers_1_addr + CRCDS_PROG_RETURN) = iap_status;
                 break;
 
-                case 7:
+            case 7:
                 startAddr   = progr_param_1;    // start reading address
                 nBytes      = progr_param_2;    // no. of bytes to read from SPI
-//                if (nWords>=255) nWords = 254;  // maximum allowed number of words to be read from FLASH
+                //                if (nWords>=255) nWords = 254;  // maximum allowed number of words to be read from FLASH
 
                 list_flash_dir_fiber(startAddr, nBytes, flash_read_buf);
 
@@ -2196,7 +2213,7 @@ int main() {
 
                 break;
 
-                case 8:
+            case 8:
                 startAddr = progr_param_1;  // start writing address
                 nWords    = progr_param_2;  // no. of payload programming words: each encodes two 8-bit for the FLASH
                 for (int i=0;i<nWords;i++) {
@@ -2213,7 +2230,7 @@ int main() {
                 *(registers_1_addr + CRCDS_PROG_RETURN) = failMask;
                 break;
 
-                case 9:
+            case 9:
                 nImages = (uint16_t) progr_param_1;  // no of images pointer to write to SPI directory
                 // each image pointer (max 16) is a 32-bit word
                 for (int i=0;i<16;i++) {
@@ -2226,7 +2243,7 @@ int main() {
                 *(registers_1_addr + CRCDS_PROG_RETURN) = failCount;
                 break;
 
-                default:
+            default:
                 break;
             }
 
@@ -2238,190 +2255,190 @@ int main() {
 
             case DIGIPROG:   // digi REMOTE PROGRAMMING
 
-            // read which DIGI from first 16-bit word
-            which_digi   =  dtcbuffer[0];
-            // read ACTION from second 16-bit word
-            progr_action = dtcbuffer[1];
+                // read which DIGI from first 16-bit word
+                which_digi   =  dtcbuffer[0];
+                // read ACTION from second 16-bit word
+                progr_action = dtcbuffer[1];
 
-            uint8_t actionCodes[7] = {
-                    DP_DEVICE_INFO_ACTION_CODE,
-                    DP_READ_IDCODE_ACTION_CODE,
-                    DP_ERASE_ACTION_CODE,
-                    DP_PROGRAM_ACTION_CODE,
-                    DP_VERIFY_ACTION_CODE,
-                    DP_ENC_DATA_AUTHENTICATION_ACTION_CODE,
-                    DP_VERIFY_DIGEST_ACTION_CODE };
+                uint8_t actionCodes[7] = {
+                        DP_DEVICE_INFO_ACTION_CODE,
+                        DP_READ_IDCODE_ACTION_CODE,
+                        DP_ERASE_ACTION_CODE,
+                        DP_PROGRAM_ACTION_CODE,
+                        DP_VERIFY_ACTION_CODE,
+                        DP_ENC_DATA_AUTHENTICATION_ACTION_CODE,
+                        DP_VERIFY_DIGEST_ACTION_CODE };
 
-            Action_code = actionCodes[progr_action];
-            device_family = G5M_DEVICE_FAMILY;
-            UseUART = 0;
+                Action_code = actionCodes[progr_action];
+                device_family = G5M_DEVICE_FAMILY;
+                UseUART = 0;
 
-            g_pro_spi = (which_digi == 0 ? g_cal_pro_spi : g_hv_pro_spi);
+                g_pro_spi = (which_digi == 0 ? g_cal_pro_spi : g_hv_pro_spi);
 
-            // dpalg.c/dp_top(): initializes start/end of page addresses, initializes and fills "device_ID" and "device_rev", flushes spi_buffers
-            //                   and calls dp5Galg.c/dp_top_g5m() -> dp_G5M_perform_action()
-            //dp_top();
-            dp_init_com_vars();
-            dp_init_vars();
-            dp_G5M_read_idcode();
+                // dpalg.c/dp_top(): initializes start/end of page addresses, initializes and fills "device_ID" and "device_rev", flushes spi_buffers
+                //                   and calls dp5Galg.c/dp_top_g5m() -> dp_G5M_perform_action()
+                //dp_top();
+                dp_init_com_vars();
+                dp_init_vars();
+                dp_G5M_read_idcode();
 
-            // from dpG5alg.c/dp_top_g5m BEFORE calling "dp_G5M_perform_action();"
-            dp_G5M_init_vars();
-            dp_G5M_check_action();
+                // from dpG5alg.c/dp_top_g5m BEFORE calling "dp_G5M_perform_action();"
+                dp_G5M_init_vars();
+                dp_G5M_check_action();
 
-            // start responding to Remote Programming ACTIONS
-            switch (Action_code) {
+                // start responding to Remote Programming ACTIONS
+                switch (Action_code) {
 
                 case DP_DEVICE_INFO_ACTION_CODE:  // action 0
-                // update CMD_STATUS
-                *(registers_1_addr + CRDCS_CMD_STATUS) = 0x4000 + cmd_fail;
+                    // update CMD_STATUS
+                    *(registers_1_addr + CRDCS_CMD_STATUS) = 0x4000 + cmd_fail;
 
-                dp_G5M_device_info_action();
-                // return data called by dpG5alg.c/dp_G5M_device_info_action()
-                *(registers_1_addr + CRDCS_WRITE_TX) = CMDHEADER;
-                *(registers_1_addr + CRDCS_WRITE_TX) = 3+4+30+2+2+80+16+16;
-                *(registers_1_addr + CRDCS_WRITE_TX) = 0xC000 + proc_commandID;
-                *(registers_1_addr + CRDCS_WRITE_TX) = which_digi;
-                *(registers_1_addr + CRDCS_WRITE_TX) = progr_action;
-                *(registers_1_addr + CRDCS_WRITE_TX) = error_code;
+                    dp_G5M_device_info_action();
+                    // return data called by dpG5alg.c/dp_G5M_device_info_action()
+                    *(registers_1_addr + CRDCS_WRITE_TX) = CMDHEADER;
+                    *(registers_1_addr + CRDCS_WRITE_TX) = 3+4+30+2+2+80+16+16;
+                    *(registers_1_addr + CRDCS_WRITE_TX) = 0xC000 + proc_commandID;
+                    *(registers_1_addr + CRDCS_WRITE_TX) = which_digi;
+                    *(registers_1_addr + CRDCS_WRITE_TX) = progr_action;
+                    *(registers_1_addr + CRDCS_WRITE_TX) = error_code;
 
-                // first 4 SPI_OUTPUT_FIBER_BUFFER bytes filled by dpG5alg.c/dp_G5M_read_user_code()
-                for (int i=0; i<4; i++) { // "SILSIG:"
-                    *(registers_1_addr + CRDCS_WRITE_TX) = spi_output_fiber_buffer[i];
-                }
-                // first 3x16 bytes filled by "dp_G5M_read_shared_buffer(3u)" called in dpG5alg.c/dp_G5M_read_design_info()
-                for (int i=2; i<32; i++) { // "Design Name:"   after translating hex->dec->char:  CortexM1_Subsystem
-                    *(registers_1_addr + CRDCS_WRITE_TX) = G5M_shared_fiber_buf[i];
-                }
-                for (int i=0; i<2; i++) {  // "Checksum:"
-                    *(registers_1_addr + CRDCS_WRITE_TX) = G5M_shared_fiber_buf[1-i];
-                }
-                *(registers_1_addr + CRDCS_WRITE_TX) = G5M_shared_fiber_buf[32]; // "DESIGNVER:"
-                *(registers_1_addr + CRDCS_WRITE_TX) = G5M_shared_fiber_buf[34]; // "BACKLEVEL:"
-                // next 5x16 bytes filled by "dp_G5M_read_shared_buffer(5u)" called in dpG5alg.c/dp_G5M_read_debug_info()
-                for (int i=0; i<80; i++) {  // "Debug Info:"
-                   *(registers_1_addr + CRDCS_WRITE_TX) = G5M_shared_fiber_buf[48+i];
-                }
-                // next 1x16 bytes filled by "dp_G5M_read_shared_buffer(51)" called in dpG5alg.c/dp_G5M_query_security()
-                for (int i=0; i<16; i++) {  // "Security locks Configuration Settings:"
-                    *(registers_1_addr + CRDCS_WRITE_TX) = G5M_shared_fiber_buf[48+80+i];
-                }
+                    // first 4 SPI_OUTPUT_FIBER_BUFFER bytes filled by dpG5alg.c/dp_G5M_read_user_code()
+                    for (int i=0; i<4; i++) { // "SILSIG:"
+                        *(registers_1_addr + CRDCS_WRITE_TX) = spi_output_fiber_buffer[i];
+                    }
+                    // first 3x16 bytes filled by "dp_G5M_read_shared_buffer(3u)" called in dpG5alg.c/dp_G5M_read_design_info()
+                    for (int i=2; i<32; i++) { // "Design Name:"   after translating hex->dec->char:  CortexM1_Subsystem
+                        *(registers_1_addr + CRDCS_WRITE_TX) = G5M_shared_fiber_buf[i];
+                    }
+                    for (int i=0; i<2; i++) {  // "Checksum:"
+                        *(registers_1_addr + CRDCS_WRITE_TX) = G5M_shared_fiber_buf[1-i];
+                    }
+                    *(registers_1_addr + CRDCS_WRITE_TX) = G5M_shared_fiber_buf[32]; // "DESIGNVER:"
+                    *(registers_1_addr + CRDCS_WRITE_TX) = G5M_shared_fiber_buf[34]; // "BACKLEVEL:"
+                    // next 5x16 bytes filled by "dp_G5M_read_shared_buffer(5u)" called in dpG5alg.c/dp_G5M_read_debug_info()
+                    for (int i=0; i<80; i++) {  // "Debug Info:"
+                        *(registers_1_addr + CRDCS_WRITE_TX) = G5M_shared_fiber_buf[48+i];
+                    }
+                    // next 1x16 bytes filled by "dp_G5M_read_shared_buffer(51)" called in dpG5alg.c/dp_G5M_query_security()
+                    for (int i=0; i<16; i++) {  // "Security locks Configuration Settings:"
+                        *(registers_1_addr + CRDCS_WRITE_TX) = G5M_shared_fiber_buf[48+80+i];
+                    }
 
-                dp_G5M_exit();
-                // returns 16 SPI_OUTPUT_FIBER_BUFFER bytes filled by dpG5alg.c/dp_G5M_exit() reporting "DSN(Device Serial Number):"
-                for (int i=0; i<16; i++) {
-                    *(registers_1_addr + CRDCS_WRITE_TX) = spi_output_buffer[i];
-                }
-                *(registers_1_addr + CRDCS_WRITE_TX) = CMDTRAILER;
+                    dp_G5M_exit();
+                    // returns 16 SPI_OUTPUT_FIBER_BUFFER bytes filled by dpG5alg.c/dp_G5M_exit() reporting "DSN(Device Serial Number):"
+                    for (int i=0; i<16; i++) {
+                        *(registers_1_addr + CRDCS_WRITE_TX) = spi_output_buffer[i];
+                    }
+                    *(registers_1_addr + CRDCS_WRITE_TX) = CMDTRAILER;
 
-                // update CMD_STATUS
-                *(registers_1_addr + CRDCS_CMD_STATUS) = 0x8000 + cmd_fail;
-                break;
+                    // update CMD_STATUS
+                    *(registers_1_addr + CRDCS_CMD_STATUS) = 0x8000 + cmd_fail;
+                    break;
 
 
                 case DP_READ_IDCODE_ACTION_CODE:  // action 1
-                // update CMD_STATUS
-                *(registers_1_addr + CRDCS_CMD_STATUS) = 0x4000 + cmd_fail;
+                    // update CMD_STATUS
+                    *(registers_1_addr + CRDCS_CMD_STATUS) = 0x4000 + cmd_fail;
 
-                // return data called by dpG5alg.c/dp_read_idcode_action()
-                *(registers_1_addr + CRDCS_WRITE_TX) = CMDHEADER;
-                *(registers_1_addr + CRDCS_WRITE_TX) = 3+3+16;
-                *(registers_1_addr + CRDCS_WRITE_TX) = 0xC000 + proc_commandID;
-                *(registers_1_addr + CRDCS_WRITE_TX) = which_digi;
-                *(registers_1_addr + CRDCS_WRITE_TX) = progr_action;
-                *(registers_1_addr + CRDCS_WRITE_TX) = error_code;
+                    // return data called by dpG5alg.c/dp_read_idcode_action()
+                    *(registers_1_addr + CRDCS_WRITE_TX) = CMDHEADER;
+                    *(registers_1_addr + CRDCS_WRITE_TX) = 3+3+16;
+                    *(registers_1_addr + CRDCS_WRITE_TX) = 0xC000 + proc_commandID;
+                    *(registers_1_addr + CRDCS_WRITE_TX) = which_digi;
+                    *(registers_1_addr + CRDCS_WRITE_TX) = progr_action;
+                    *(registers_1_addr + CRDCS_WRITE_TX) = error_code;
 
-                // simulate and expand dpG5alg.c/dp_G5M_read_idcode()
-                // by returning "Device ID" (32 bit), and "Device Rev (Microsemi ID)" (8 bit)
-                *(registers_1_addr + CRDCS_WRITE_TX) = device_ID & 0XFFFF;
-                *(registers_1_addr + CRDCS_WRITE_TX) = (device_ID >> 16) & 0xFFFF;
-                *(registers_1_addr + CRDCS_WRITE_TX) = device_rev;
+                    // simulate and expand dpG5alg.c/dp_G5M_read_idcode()
+                    // by returning "Device ID" (32 bit), and "Device Rev (Microsemi ID)" (8 bit)
+                    *(registers_1_addr + CRDCS_WRITE_TX) = device_ID & 0XFFFF;
+                    *(registers_1_addr + CRDCS_WRITE_TX) = (device_ID >> 16) & 0xFFFF;
+                    *(registers_1_addr + CRDCS_WRITE_TX) = device_rev;
 
-                dp_G5M_exit();
+                    dp_G5M_exit();
 
-                // returns 16 SPI_OUTPUT_FIBER_BUFFER bytes filled by dpG5alg.c/dp_G5M_exit() reporting "DSN(Device Serial Number):"
-                for (int i=0; i<16; i++) {
-                    *(registers_1_addr + CRDCS_WRITE_TX) = spi_output_buffer[i];
-                }
+                    // returns 16 SPI_OUTPUT_FIBER_BUFFER bytes filled by dpG5alg.c/dp_G5M_exit() reporting "DSN(Device Serial Number):"
+                    for (int i=0; i<16; i++) {
+                        *(registers_1_addr + CRDCS_WRITE_TX) = spi_output_buffer[i];
+                    }
 
-                *(registers_1_addr + CRDCS_WRITE_TX) = CMDTRAILER;
+                    *(registers_1_addr + CRDCS_WRITE_TX) = CMDTRAILER;
 
-                // update CMD_STATUS
-                *(registers_1_addr + CRDCS_CMD_STATUS) = 0x8000 + cmd_fail;
-                break;
+                    // update CMD_STATUS
+                    *(registers_1_addr + CRDCS_CMD_STATUS) = 0x8000 + cmd_fail;
+                    break;
 
 
                 case DP_ERASE_ACTION_CODE:  // action 2 is not supported
-                break;
+                    break;
 
 
                 case DP_PROGRAM_ACTION_CODE:  // action 3
 
-                dp_check_device_ID();
+                    dp_check_device_ID();
 
-                dp_G5M_program_action();
-                // action is now moved to "dp_get_page_data" inside DirectC/dpcom.c  with address DIGIPROG=386
-                // it will exit only after DIGI images are fully passed
-                dp_G5M_exit();
-                break;
+                    dp_G5M_program_action();
+                    // action is now moved to "dp_get_page_data" inside DirectC/dpcom.c  with address DIGIPROG=386
+                    // it will exit only after DIGI images are fully passed
+                    dp_G5M_exit();
+                    break;
 
 
                 case DP_VERIFY_ACTION_CODE:  // action 4 is not supported
-                break;
+                    break;
 
 
                 case DP_ENC_DATA_AUTHENTICATION_ACTION_CODE:  // action 5 is not supported
-                break;
+                    break;
 
 
                 case DP_VERIFY_DIGEST_ACTION_CODE:  // action 6 is not supported
-                break;
+                    break;
 
 
                 default:
-                *(registers_1_addr + CRDCS_WRITE_TX) = CMDHEADER;
-                *(registers_1_addr + CRDCS_WRITE_TX) = 3;
-                *(registers_1_addr + CRDCS_WRITE_TX) = 0xC000 + proc_commandID;
-                *(registers_1_addr + CRDCS_WRITE_TX) = progr_action;
-                *(registers_1_addr + CRDCS_WRITE_TX) = which_digi;
-                *(registers_1_addr + CRDCS_WRITE_TX) = error_code;  // should return DPE_ACTION_NOT_SUPPORTED
-                *(registers_1_addr + CRDCS_WRITE_TX) = CMDTRAILER;
+                    *(registers_1_addr + CRDCS_WRITE_TX) = CMDHEADER;
+                    *(registers_1_addr + CRDCS_WRITE_TX) = 3;
+                    *(registers_1_addr + CRDCS_WRITE_TX) = 0xC000 + proc_commandID;
+                    *(registers_1_addr + CRDCS_WRITE_TX) = progr_action;
+                    *(registers_1_addr + CRDCS_WRITE_TX) = which_digi;
+                    *(registers_1_addr + CRDCS_WRITE_TX) = error_code;  // should return DPE_ACTION_NOT_SUPPORTED
+                    *(registers_1_addr + CRDCS_WRITE_TX) = CMDTRAILER;
+                    break;
+                }
+
                 break;
-            }
-
-            break;
 
 
-            case DIAGDATA:  // read assorted diagnostic registers
-            // update CMD_STATUS
-            *(registers_1_addr + CRDCS_CMD_STATUS) = 0x4000 + cmd_fail;
+                case DIAGDATA:  // read assorted diagnostic registers
+                    // update CMD_STATUS
+                    *(registers_1_addr + CRDCS_CMD_STATUS) = 0x4000 + cmd_fail;
 
-            // header
-            *(registers_1_addr + CRDCS_WRITE_TX) = CMDHEADER;
-            // payload word
-            *(registers_1_addr + CRDCS_WRITE_TX) = 9;
-            // CMD ID
-            *(registers_1_addr + CRDCS_WRITE_TX) = 0xC000 + proc_commandID;
-            // payload of diagnostic data
-            *(registers_1_addr + CRDCS_WRITE_TX) = data_zero;
-            *(registers_1_addr + CRDCS_WRITE_TX) = cmd_rx_size; // buffer length
-            *(registers_1_addr + CRDCS_WRITE_TX) = cmd_fail;  // diagnostic word
-            *(registers_1_addr + CRDCS_WRITE_TX) = cmd_rx_cnt; // number of word written to TX_BUFFER
-            *(registers_1_addr + CRDCS_WRITE_TX) = data_to_write; // ie dtcbuffer[0]
-            *(registers_1_addr + CRDCS_WRITE_TX) = dtcbuffer[1];
-            *(registers_1_addr + CRDCS_WRITE_TX) = dtcbuffer[2];
-            *(registers_1_addr + CRDCS_WRITE_TX) = dtcPtr; // number of words in payload
-            *(registers_1_addr + CRDCS_WRITE_TX) = get_cmd_rx; // last read word
-            //trailer
-            *(registers_1_addr + CRDCS_WRITE_TX) = CMDTRAILER;
+                    // header
+                    *(registers_1_addr + CRDCS_WRITE_TX) = CMDHEADER;
+                    // payload word
+                    *(registers_1_addr + CRDCS_WRITE_TX) = 9;
+                    // CMD ID
+                    *(registers_1_addr + CRDCS_WRITE_TX) = 0xC000 + proc_commandID;
+                    // payload of diagnostic data
+                    *(registers_1_addr + CRDCS_WRITE_TX) = data_zero;
+                    *(registers_1_addr + CRDCS_WRITE_TX) = cmd_rx_size; // buffer length
+                    *(registers_1_addr + CRDCS_WRITE_TX) = cmd_fail;  // diagnostic word
+                    *(registers_1_addr + CRDCS_WRITE_TX) = cmd_rx_cnt; // number of word written to TX_BUFFER
+                    *(registers_1_addr + CRDCS_WRITE_TX) = data_to_write; // ie dtcbuffer[0]
+                    *(registers_1_addr + CRDCS_WRITE_TX) = dtcbuffer[1];
+                    *(registers_1_addr + CRDCS_WRITE_TX) = dtcbuffer[2];
+                    *(registers_1_addr + CRDCS_WRITE_TX) = dtcPtr; // number of words in payload
+                    *(registers_1_addr + CRDCS_WRITE_TX) = get_cmd_rx; // last read word
+                    //trailer
+                    *(registers_1_addr + CRDCS_WRITE_TX) = CMDTRAILER;
 
-            // update CMD_STATUS
-            *(registers_1_addr + CRDCS_CMD_STATUS) = 0x8000 + cmd_fail;
-            break;
+                    // update CMD_STATUS
+                    *(registers_1_addr + CRDCS_CMD_STATUS) = 0x8000 + cmd_fail;
+                    break;
 
 
-            default:
-            break;
+                default:
+                    break;
         }
 
         delayUs(1);
@@ -2856,7 +2873,7 @@ int main() {
                     outBuffer[bufcount++] = GETUSERCODE;
                     bufWrite(outBuffer, &bufcount, 4, 2);
                     for (uint8_t i = 0; i < 4; i++)
-                         outBuffer[bufcount++] = data1_buffer[i];
+                        outBuffer[bufcount++] = data1_buffer[i];
                     outBufSend(g_uart, outBuffer, bufcount);
 
                 } else if (commandID == GETILP) {
@@ -4352,8 +4369,8 @@ int main() {
                                 (uint16_t) ((mapped_channel_mask[2] & 0xFFFF0000)
                                         >> 16), 2);
 
-			if (tdc_mode < 4)
-			  digi_write(DG_ADDR_TRIGGER_MODE, tdc_mode, 0);
+                        if (tdc_mode < 4)
+                            digi_write(DG_ADDR_TRIGGER_MODE, tdc_mode, 0);
                         digi_write(DG_ADDR_ENABLE_PULSER, enable_pulser, 0);
 
                         *(registers_0_addr + REG_ROC_EWW_PULSER) = 0;
