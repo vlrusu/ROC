@@ -463,138 +463,80 @@ int main() {
 
 
 #ifdef RS485PROGRAM
+        // RX_READY, not a command sentinel, determines whether work is pending.
+        // All 256 command bytes (including 255) must receive a completion.
+        if ((*(registers_2_addr + CRRS485_RX_READY) & 1u) != 0u) {
+            uint8_t rs485_rx_cmd = (uint8_t) *(registers_2_addr + CRRS485_RX_READ);
+            uint16_t rs485_result = 0;
+            uint8_t rs485_status = RS485_STATUS_UNSUPPORTED;
 
-        volatile uint16_t rs485_rx_ready = *(registers_2_addr + CRRS485_RX_READY);
-
-        uint16_t rs485_rx_cmd = RS485_MAX_CMD;
-        while (rs485_rx_ready == 1) {   // if put first, it will have priority over "dtc_cmd_ready"??
-
-            // this is the third byte of RS485 RX which encodes the command
-            rs485_rx_cmd = *(registers_2_addr + CRRS485_RX_READ);
-
-            // reset RX_READY and send RX acknowledge
-            rs485_rx_ready = 0;
             *(registers_2_addr + CRRS485_RX_ACK) = 1;
-        }
-        *(registers_2_addr + CRRS485_RX_ACK) = 0;
+            *(registers_2_addr + CRRS485_RX_ACK) = 0;
 
-        delayUs(1);
-
-
-        // fill up 32-bit SPI bus. Firmware will take care of sending out 8-bit at the time
-        uint32_t rs485_spi32;
-        uint16_t rs485_addr;
-        uint16_t rs485_tvs_val[4] = {0};
-        uint8_t rs485_j;
-        uint8_t rs485_hvcal;
-        uint8_t rs485_i;
-
-        volatile uint16_t rs485_tx_busy = 1;
-
-        // Variables read are:
-
-
-        //	  0: I3.3, 1: I2.5, 2: I1.8HV, 3: IHV5.0, 4: VDMBHV5, 5: V1.8HV, 6: V3.3HV, 7: V2.5,
-        //	  8: A0, 9: A1, 10: A2, 11: A3, 12: I1.8CAL, 13: I1.2, 14: ICAL5.0, 15: SPARE,
-        //	  16: V3.3, 17: VCAL5.0, 18: V1.8CAL, 19: V1.0, 20: ROCPCBT, 21: HVPCBT, 22: CALPCBT, 23: RTD,
-        //	  24: V5KEY, 25: KEYPCBTEMP, 26: DCDCTEMP, 27: V2.5KEY
-        //        28: ROC_RAIL_1V, 29: ROC_RAIL_1.8V, 30: ROC_RAIL_2.5V, 31: ROC_TEMP
-        //        32: CAL_RAIL_1V, 33: CAL_RAIL_1.8V, 34: CAL_RAIL_2.5V, 35: CAL_TEMP
-        //        36: HV_RAIL_1V, 37: HV_RAIL_1.8V, 38: HV_RAIL_2.5V, 39: HV_TEMP
-
-
-        if (rs485_rx_cmd < RS485_MAX_CMD){
-
-
-            if (rs485_rx_cmd < RS485_MAX_SPI){
-                //there are three monitoring SPI buses. Each has 3 slaves max. And each ADC124s051 has 4 pins
+            // 0..27: monitoring ADCs; 28..39: ROC/CAL/HV TVS values.
+            if (rs485_rx_cmd < RS485_MAX_SPI) {
                 uint8_t spibus = rs485_rx_cmd / 12;
                 uint8_t spislave = (rs485_rx_cmd % 12) / 4;
-                uint8_t adcpin = (rs485_rx_cmd % 4);
-
-                uint16_t adcread = ADC124S051_read(&g_spi[spibus], spislave, adcpin);
-                *(registers_2_addr + CRRS485_TX_WRITE) = adcread;
-
-
-            }
-
-
-            else if (rs485_rx_cmd <  RS485_MAX_SPI + RS485_TVS){
-                uint16_t tvscommand = rs485_rx_cmd - RS485_MAX_SPI;
-                if (tvscommand < 4){
-                    *(registers_0_addr+REG_ROC_TVS_ADDR) = rs485_rx_cmd - RS485_MAX_SPI;
+                uint8_t adcpin = rs485_rx_cmd % 4;
+                rs485_result = ADC124S051_read(&g_spi[spibus], spislave, adcpin);
+                rs485_status = RS485_STATUS_OK;
+            } else if (rs485_rx_cmd < RS485_MAX_SPI + RS485_TVS) {
+                uint8_t tvscommand = rs485_rx_cmd - RS485_MAX_SPI;
+                if (tvscommand < 4) {
+                    *(registers_0_addr + REG_ROC_TVS_ADDR) = tvscommand;
                     delayUs(1);
-                    *(registers_2_addr + CRRS485_TX_WRITE)    = *(registers_0_addr + REG_ROC_TVS_VAL);
-
-                }
-                else{
+                    rs485_result = *(registers_0_addr + REG_ROC_TVS_VAL);
+                } else {
                     uint8_t ihvcal = tvscommand / 4;
                     digi_write(DG_ADDR_TVS_ADDR, tvscommand % 4, ihvcal);
                     delayUs(1);
-                    *(registers_2_addr + CRRS485_TX_WRITE)   = digi_read(DG_ADDR_TVS_VAL, ihvcal);
-
+                    rs485_result = digi_read(DG_ADDR_TVS_VAL, ihvcal);
                 }
-            }
-
-            //ILP
-            else if (rs485_rx_cmd <  RS485_MAX_SPI + RS485_TVS + RS485_ILP){
-                ilp22qs_init();
-                uint8_t ret = ilps22qs_id_get();
-
-
-                ilps22qs_all_sources_t all_sources;
-                ilps22qs_all_sources_get(&all_sources);
+                rs485_status = RS485_STATUS_OK;
+            } else if (rs485_rx_cmd < RS485_MAX_SPI + RS485_TVS + RS485_ILP) {
+                // 40: temperature; 41/42: low/high word of left-aligned pressure.
                 ilps22qs_md_t md;
                 md.odr = ILPS22QS_4Hz;
                 md.avg = ILPS22QS_16_AVG;
                 md.lpf = ILPS22QS_LPF_ODR_DIV_4;
                 md.fs = ILPS22QS_4060hPa;
-                ilps22qs_data_t data;
-                ilps22qs_data_get(&md, &data);
-                uint16_t ilpcommand = rs485_rx_cmd - RS485_MAX_SPI - RS485_TVS;
-                if (ilpcommand == 0 ) {
-                    *(registers_2_addr + CRRS485_TX_WRITE) =  data.heat.raw;
-
+                ilps22qs_data_t data = {0};
+                rs485_status = RS485_STATUS_SENSOR_ERROR;
+                if (ilp22qs_init() == 0 && ilps22qs_data_get(&md, &data) == 0) {
+                    uint8_t ilpcommand = rs485_rx_cmd - RS485_MAX_SPI - RS485_TVS;
+                    if (ilpcommand == 0) {
+                        rs485_result = (uint16_t) data.heat.raw;
+                    } else if (ilpcommand == 1) {
+                        rs485_result = (uint16_t) data.pressure.raw;
+                    } else {
+                        rs485_result = (uint16_t) ((uint32_t) data.pressure.raw >> 16);
+                    }
+                    rs485_status = RS485_STATUS_OK;
                 }
-                else if (ilpcommand == 1){
-                    *(registers_2_addr + CRRS485_TX_WRITE) = (data.pressure.raw & 0xFFFF);
-
+            } else if (rs485_rx_cmd == RS485_TEST_CMD) {
+                rs485_result = 0xBEEF;
+                rs485_status = RS485_STATUS_OK;
+            } else if (rs485_rx_cmd == RS485_HB_CMD) {
+                rs485_result = (uint16_t) loopCount;
+                rs485_status = RS485_STATUS_OK;
+            } else if (rs485_rx_cmd == RS485_ID_CMD) {
+                uint8_t nvmadmin[4] = {0};
+                uint8_t text[280] = {0};
+                rs485_status = RS485_STATUS_NVM_ERROR;
+                if (SYS_secure_nvm_read(PANELNVMADDRESS, 0, nvmadmin, text,
+                        252u, 0) == SYS_SUCCESS) {
+                    rs485_result = ((uint16_t) text[1] << 8) | text[0];
+                    rs485_status = RS485_STATUS_OK;
                 }
-                else if (ilpcommand == 1){
-                    *(registers_2_addr + CRRS485_TX_WRITE) = (data.pressure.raw & 0xFFFF0000)>>16;
-
-                }
-            }
-            else if (rs485_rx_cmd == RS485_TEST_CMD){
-                *(registers_2_addr + CRRS485_TX_WRITE) = 0xBEEF;
-
             }
 
-            else if (rs485_rx_cmd == RS485_HB_CMD){
-                *(registers_2_addr + CRRS485_TX_WRITE) = loopCount & 0xFFFF;
-            }
-
-            else if (rs485_rx_cmd == RS485_ID_CMD){
-                uint8_t nvmadmin[4] = {0x00};
-                uint8_t text[280] = {0x0};
-                SYS_secure_nvm_read(PANELNVMADDRESS, 0, &nvmadmin[0], text, 252u, 0);
-                uint16_t reply = (text[1] << 8) | text[0];
-                *(registers_2_addr + CRRS485_TX_WRITE) = reply;
-            }
-
-            else {
-                *(registers_2_addr + CRRS485_TX_WRITE) = 0xDEAD;
-            }
-
+            // One completion for every accepted command, including errors.
+            // ACK retains FPGA ownership; fresh data/status precede TX_START.
+            *(registers_2_addr + CRRS485_TX_WRITE) = rs485_result;
+            *(registers_2_addr + CRRS485_TX_STATUS) = rs485_status;
             *(registers_2_addr + CRRS485_TX_START) = 1;
             *(registers_2_addr + CRRS485_TX_START) = 0;
-
-
         }
-
-
-
-
 #endif  //RS485PROGRAM
 
         // this is an example of a DCS WR/RD of addr 64 for a "static" register

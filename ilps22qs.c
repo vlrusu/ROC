@@ -44,16 +44,25 @@ int32_t ilps22qs_data_get(ilps22qs_md_t *md, ilps22qs_data_t *data) {
 
     ret = ilps22qs_read_reg(ILPS22QS_PRESS_OUT_XL, buff, 5);
 
-    /* pressure conversion */
-    data->pressure.raw = (int32_t) buff[2];
-    data->pressure.raw = (data->pressure.raw * 256) + (int32_t) buff[1];
-    data->pressure.raw = (data->pressure.raw * 256) + (int32_t) buff[0];
-    data->pressure.raw = data->pressure.raw * 256;
+    if (ret != 0) {
+        data->pressure.raw = 0;
+        data->heat.raw = 0;
+        return ret;
+    }
 
-
-    /* temperature conversion */
-    data->heat.raw = (int16_t) buff[4];
-    data->heat.raw = (data->heat.raw * 256) + (int16_t) buff[3];
+    /* Sign-extend before scaling: preserve the signed, left-aligned raw value
+     * without overflowing signed arithmetic for negative pressure samples. */
+    int32_t pressure = ((int32_t) buff[2] << 16)
+            | ((int32_t) buff[1] << 8) | buff[0];
+    if ((pressure & 0x800000) != 0) {
+        pressure -= 0x1000000;
+    }
+    data->pressure.raw = pressure * 256;
+    int32_t temperature = ((int32_t) buff[4] << 8) | buff[3];
+    if ((temperature & 0x8000) != 0) {
+        temperature -= 0x10000;
+    }
+    data->heat.raw = (int16_t) temperature;
 
 
     return ret;
@@ -351,10 +360,6 @@ int32_t ilps22qs_status_get(ilps22qs_stat_t *val) {
  */
 int32_t ilp22qs_init() {
 
-    ilps22qs_bus_mode_t bus_mode;
-    ilps22qs_stat_t status;
-    ilps22qs_id_t id;
-
     /* Initialize platform specific hardware */
 
     // enable
@@ -366,16 +371,18 @@ int32_t ilp22qs_init() {
     md.lpf = ILPS22QS_LPF_ODR_DIV_4;
     md.fs = ILPS22QS_4060hPa;
 
-    ilps22qs_mode_set(&md);
+    int32_t ret = ilps22qs_mode_set(&md);
 
     /* Disable AH/QVAR to save power consumption */
-    ilps22qs_ah_qvar_disable();
+    if (ret == 0) {
+        ret = ilps22qs_ah_qvar_disable();
+    }
 
     // disable
     *(registers_0_addr + REG_ROC_LEAK_MUX) = 0;
 
 
-    return 0;
+    return ret;
 }
 
 int32_t ilps22qs_read_reg(uint8_t reg, uint8_t *bufp, uint16_t len) {
@@ -388,6 +395,7 @@ int32_t ilps22qs_read_reg(uint8_t reg, uint8_t *bufp, uint16_t len) {
     int32_t ack = ilps22qs_i2c_ack();
     if (ack == 1) {
         ilps22qs_i2c_stop();
+        *(registers_0_addr + REG_ROC_LEAK_MUX) = 0;
         return ack;
     }
 
@@ -395,6 +403,7 @@ int32_t ilps22qs_read_reg(uint8_t reg, uint8_t *bufp, uint16_t len) {
     ack = ilps22qs_i2c_ack();
     if (ack == 1) {
         ilps22qs_i2c_stop();
+        *(registers_0_addr + REG_ROC_LEAK_MUX) = 0;
         return ack;
     }
     ilps22qs_i2c_stop();
@@ -404,6 +413,7 @@ int32_t ilps22qs_read_reg(uint8_t reg, uint8_t *bufp, uint16_t len) {
     ack = ilps22qs_i2c_ack();
     if (ack == 1) {
         ilps22qs_i2c_stop();
+        *(registers_0_addr + REG_ROC_LEAK_MUX) = 0;
         return ack;
     }
 
@@ -433,12 +443,14 @@ int32_t ilps22qs_write_reg(uint8_t reg, uint8_t *bufp, uint16_t len) {
     int32_t ack = ilps22qs_i2c_ack();
     if (ack == 1) {
         ilps22qs_i2c_stop();
+        *(registers_0_addr + REG_ROC_LEAK_MUX) = 0;
         return ack;
     }
     ilps22qs_i2c_sendbyte(reg);
     ack = ilps22qs_i2c_ack();
     if (ack == 1) {
         ilps22qs_i2c_stop();
+        *(registers_0_addr + REG_ROC_LEAK_MUX) = 0;
         return ack;
     }
 //    ilps22qs_i2c_stop();
@@ -449,6 +461,7 @@ int32_t ilps22qs_write_reg(uint8_t reg, uint8_t *bufp, uint16_t len) {
         ack = ilps22qs_i2c_ack();
         if (ack == 1) {
             ilps22qs_i2c_stop();
+            *(registers_0_addr + REG_ROC_LEAK_MUX) = 0;
             return ack;
         }
     }
