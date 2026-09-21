@@ -2098,7 +2098,8 @@ int main() {
                         &device_id
                 );
 
-                uint32_t file_size_in_blocks = 1 + fileSizeinbyte / 65536;
+//                uint32_t file_size_in_blocks = 1 + fileSizeinbyte / 65536;
+                uint32_t file_size_in_blocks = fileSizeinbyte / 65536 + (fileSizeinbyte % 65536 !=0);
                 erase_address = startAddr; //only erase starting at  address
                 for(erase_count = 0;erase_count<file_size_in_blocks;erase_count++)
                 {
